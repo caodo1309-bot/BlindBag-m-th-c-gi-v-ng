@@ -1,0 +1,80 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#F8FAFC, #0A1716);
+  --surface: light-dark(#FFFFFF, #10211F);
+  --surface-2: light-dark(#F1F5F9, #17302D);
+  --line: light-dark(#E2E8F0, #25433F);
+  --ink: light-dark(#0F172A, #E8F3F1);
+  --muted: light-dark(#475569, #A6BDB9);
+  --brand: light-dark(#0F766E, #0D5F59);
+  --brand-deep: light-dark(#0B5A54, #083F3B);
+  --brand-text: light-dark(#0F766E, #5EEAD4);
+  --brand-soft: light-dark(#E6F4F2, #12302D);
+  --accent-text: light-dark(#C2410C, #FDBA74);
+  --accent-soft: light-dark(#FFF3EA, #33200F);
+  --danger-text: light-dark(#B91C1C, #FCA5A5);
+  --danger-soft: light-dark(#FEF2F2, #3A1515);
+  --ok: light-dark(#15803D, #4ADE80);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@layer base {
+  * { min-width: 0; }
+  body { @apply bg-bg text-ink font-sans antialiased; overflow-x: clip; }
+  :focus-visible { outline: 3px solid #F59E0B; outline-offset: 2px; }
+}
+
+@layer components {
+  .band { padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
+  .container-app { @apply mx-auto w-full max-w-[1240px]; }
+  .btn { @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-center font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-sm { @apply min-h-[44px] px-3.5 text-[15px]; }
+  .btn-primary { @apply btn bg-accent text-white hover:bg-accent-dark; }
+  .btn-secondary { @apply btn border border-line bg-surface text-brand-text hover:bg-brand-soft; }
+  .btn-ghost { @apply btn border border-line bg-transparent text-ink; }
+  .btn-danger { @apply btn bg-danger-soft text-danger-text; }
+  .chip { @apply inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-4 font-medium; }
+  .field { @apply min-h-[48px] w-full rounded-xl border border-line bg-surface px-3.5 text-base text-ink; }
+  .panel { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+/* Nền minh họa theo danh mục */
+.cat-bakery { background: light-dark(#FCE7C8, #4A3516); }
+.cat-drink { background: light-dark(#EADBCB, #3D2C20); }
+.cat-meal { background: light-dark(#FFE1C7, #47260F); }
+.cat-fresh { background: light-dark(#D3F3E2, #12392A); }
+
+/* Thanh vuốt xác nhận nhận túi */
+.slide-range { -webkit-appearance: none; appearance: none; background: none; cursor: grab; }
+.slide-range::-webkit-slider-runnable-track { height: 100%; background: none; }
+.slide-range::-moz-range-track { background: none; }
+.slide-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 52px; height: 52px; margin-top: 3px; border: 0; border-radius: 50%;
+  background: #EA580C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5l7 7-7 7' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/22px no-repeat;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .25);
+}
+.slide-range::-moz-range-thumb {
+  width: 52px; height: 52px; border: 0; border-radius: 50%;
+  background: #EA580C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 5l7 7-7 7' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/22px no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Chuyển góc nhìn Landing ⇄ Demo App: mờ dần vào, không làm dịch layout */
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.view-enter { animation: view-in .28s ease-out both; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: reduce) { .view-enter { animation: none; } }
+/* Lúc tải trang: đã biết sẽ mở Demo (hash #app… hoặc localStorage) thì ẩn bản landing dựng sẵn để không nháy */
+.boot-app [data-prerender] { display: none; }
+/* Thanh chạy của khung chờ khi tải chunk Demo */
+@keyframes demo-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

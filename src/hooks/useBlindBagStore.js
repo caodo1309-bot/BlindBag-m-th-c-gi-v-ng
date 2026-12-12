@@ -1,0 +1,169 @@
+// Kho state tập trung của BlindBag – Ẩm thực giờ vàng.
+// Một nguồn state duy nhất cho cả Trang giới thiệu, phân hệ Khách hàng và Cửa hàng (MyStore):
+//   - reducer thuần ở src/store/blindBagReducer.js (mọi luồng nghiệp vụ + chống trùng thông báo)
+//   - lưu/đọc an toàn localStorage "blindbag_goldhour_v1" ở src/store/persistence.js
+//   - component KHÔNG gọi dispatch trực tiếp mà dùng `actions` có tên rõ nghĩa bên dưới.
+// File .js nên dùng createElement thay cho JSX.
+import { createContext, createElement, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { blindBagReducer } from '../store/blindBagReducer.js';
+import { STORAGE_KEY, clearPersistedState, loadPersistedState, parseExternalValue, savePersistedState } from '../store/persistence.js';
+import { diffPatch, parseLocation } from '../utils/viewRoute.js';
+import ToastBanner from '../components/common/ToastBanner.jsx';
+import ConfirmDialog from '../components/common/ConfirmDialog.jsx';
+
+// Trung tâm thông báo chỉ tải khi mở lần đầu (chunk riêng, không nằm trong bundle trang đầu).
+const NotificationCenter = lazy(() => import('../components/common/NotificationCenter.jsx'));
+
+// Export để bản prerender (SSR lúc build) cấp state mẫu cho landing mà không cần localStorage.
+export const BlindBagContext = createContext(null);
+
+const ISSUE_TOAST = {
+  corrupt: 'Dữ liệu đã lưu trên trình duyệt bị lỗi nên đã được thay bằng dữ liệu mẫu.',
+  blocked: 'Trình duyệt đang chặn bộ nhớ cục bộ: thay đổi sẽ mất khi tải lại trang.',
+};
+
+/** Các hành động có tên. Mỗi hàm chỉ dispatch một action thuần tới reducer. */
+function createActions(dispatch, uiRef) {
+  const setUi = (patch) => dispatch({ type: 'SET_UI', patch });
+  return {
+    // ---- giao diện & điều hướng ----
+    setUi,
+    /**
+     * Chuyển góc nhìn / phân hệ / tab trong cùng trang, không tải lại:
+     *   navigate({ view: 'app', mode: 'merchant' }) · navigate({ view: 'landing' })
+     *   navigate({ view: 'app', mode: 'customer', tab: 'explore', category: 'bakery', openBagId: 'b1' })
+     * Hash URL, cuộn, focus và tiêu đề tab do useViewSync xử lý theo state.
+     */
+    navigate: (patch) => {
+      const diff = diffPatch(uiRef.current, patch);
+      if (Object.keys(diff).length) setUi(diff);
+    },
+    toggleTimeLab: () => setUi({ timeLabOpen: !uiRef.current.timeLabOpen }),
+
+    // ---- đồng hồ mô phỏng (bảng kiểm thử thời gian) ----
+    setSimTime: (sec) => dispatch({ type: 'SET_TIME', mode: 'sim', sec: Math.max(0, sec), ms: Date.now() }),
+    switchToRealTime: () => dispatch({ type: 'SET_TIME', mode: 'real' }),
+    clockTick: (minute, sec, ms) => dispatch({ type: 'TICK', minute, sec, ms }),
+    pickupAlert: (orderId, kind, remaining) => dispatch({ type: 'PICKUP_ALERT', orderId, kind, remaining }),
+
+    // ---- Khách hàng ----
+    toggleNotify: (bagId) => dispatch({ type: 'TOGGLE_NOTIFY', bagId }),
+    placeOrder: ({ bagId, qty, payment, orderId }) => dispatch({ type: 'BUY', bagId, qty, payment, orderId }),
+    confirmPickup: (orderId) => dispatch({ type: 'PICKUP', orderId }),
+    saveReview: ({ orderId, scores, tags, note }) => dispatch({ type: 'SAVE_REVIEW', orderId, scores, tags, note }),
+
+    // ---- Cửa hàng (MyStore) ----
+    adjustQty: (bagId, delta) => dispatch({ type: 'ADJUST_QTY', bagId, delta }),
+    reportSoldOut: (bagId) => dispatch({ type: 'SOLD_OUT', bagId }),
+    cancelForShortage: (bagId, orderIds) => dispatch({ type: 'SHORTAGE', bagId, orderIds }),
+    refundOrders: (orderIds, restock) => dispatch({ type: 'REFUND', orderIds, restock }),
+    setPickupWindow: (bagId, { from, to }) => dispatch({ type: 'SET_WINDOW', bagId, from, to }),
+    openNow: (bagId) => dispatch({ type: 'OPEN_NOW', bagId }),
+    toggleScheduleDay: (storeId, day) => dispatch({ type: 'TOGGLE_DAY', storeId, day }),
+    setOpenTime: (storeId, time) => dispatch({ type: 'SET_OPEN_TIME', storeId, time }),
+    setCommission: (rate) => dispatch({ type: 'SET_COMMISSION', rate }),
+    markOrdersSeen: (storeId) => dispatch({ type: 'MARK_SEEN', storeId }),
+
+    // ---- thông báo ----
+    markNoticeRead: (id) => dispatch({ type: 'MARK_NOTICE_READ', id }),
+    markAllNoticesRead: () => dispatch({ type: 'MARK_NOTICES_READ' }),
+    dismissNotice: (id) => dispatch({ type: 'DISMISS_NOTICE', id }),
+    clearNotices: () => dispatch({ type: 'CLEAR_NOTICES' }),
+  };
+}
+
+export function BlindBagProvider({ children }) {
+  // Đọc localStorage đúng một lần khi khởi tạo.
+  const [boot] = useState(() => {
+    const loaded = loadPersistedState();
+    // Ưu tiên: URL (#app, #app-merchant, #landing…) > góc nhìn đã lưu trong localStorage > landing.
+    const fromUrl = parseLocation();
+    if (fromUrl) loaded.state = { ...loaded.state, ui: { ...loaded.state.ui, ...fromUrl.route } };
+    return loaded;
+  });
+  const [state, dispatch] = useReducer(blindBagReducer, boot.state);
+  const [storage, setStorage] = useState({ issue: boot.issue, savedAt: boot.savedAt });
+  const [toast, setToast] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [centerOpen, setCenterOpen] = useState(false);
+  const skipSave = useRef(false);
+  const uiRef = useRef(state.ui);
+  uiRef.current = state.ui;
+
+  const showToast = useCallback((message, duration = 3800) => setToast({ message, duration, key: Date.now() }), []);
+  const actions = useMemo(() => createActions(dispatch, uiRef), []);
+
+  useEffect(() => {
+    if (ISSUE_TOAST[boot.issue]) showToast(ISSUE_TOAST[boot.issue]);
+  }, [boot.issue, showToast]);
+
+  // Ghi xuống localStorage sau mỗi thay đổi state (trừ khi state vừa được nạp từ tab khác).
+  useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    const savedAt = savePersistedState(state);
+    // Giữ cờ 'corrupt' để chân trang vẫn báo đã khôi phục; 'empty' hết ý nghĩa sau lần lưu đầu.
+    setStorage((prev) => (savedAt ? { issue: prev.issue === 'corrupt' ? 'corrupt' : null, savedAt } : { ...prev, issue: 'blocked' }));
+  }, [state]);
+
+  // Đồng bộ khi một tab khác của cùng trình duyệt thay đổi dữ liệu (giữ nguyên góc nhìn/bộ lọc của tab này).
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== STORAGE_KEY || e.newValue == null) return;
+      const envelope = parseExternalValue(e.newValue);
+      if (!envelope) return;
+      skipSave.current = true;
+      dispatch({ type: 'HYDRATE', data: envelope.data });
+      setStorage({ issue: null, savedAt: envelope.savedAt });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  /** Đặt lại dữ liệu mẫu: xóa localStorage rồi nạp bộ dữ liệu gốc (giữ góc nhìn đang xem). */
+  const resetAll = useCallback(() => {
+    const cleared = clearPersistedState();
+    dispatch({ type: 'RESET' }); // effect lưu ở trên sẽ ghi bộ dữ liệu gốc đè lên localStorage
+    showToast(cleared ? 'Đã đặt lại dữ liệu mẫu và ghi đè bộ nhớ trình duyệt.' : 'Đã đặt lại dữ liệu mẫu (trình duyệt đang chặn bộ nhớ nên sẽ không lưu).');
+  }, [showToast]);
+
+  // Toast cho thông báo đơn hàng: chỉ khi đang ở Demo · Khách hàng, mỗi thông báo bật toast MỘT lần
+  // (cờ `announced` lưu trong localStorage). Đang ở landing hay MyStore thì giữ lại tới khi vào Khách hàng.
+  const pendingAnnounce = state.ui.view === 'app' && state.ui.mode === 'customer' ? state.notices.filter((n) => !n.announced && !n.read) : [];
+  const announceKey = pendingAnnounce.map((n) => n.id).join(',');
+  useEffect(() => {
+    if (!pendingAnnounce.length) return;
+    const [latest] = pendingAnnounce;
+    const more = pendingAnnounce.length - 1;
+    showToast(`${latest.title}. ${latest.text}${more ? ` (+${more} cập nhật khác — mở chuông thông báo)` : ''}`, 6500);
+    dispatch({ type: 'MARK_ANNOUNCED', ids: pendingAnnounce.map((n) => n.id) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi danh sách cần báo thay đổi
+  }, [announceKey, showToast]);
+
+  const openCenter = useCallback(() => setCenterOpen(true), []);
+  const value = useMemo(
+    () => ({ state, actions, toast: showToast, confirm: setDialog, resetAll, storage, openCenter }),
+    [state, actions, showToast, resetAll, storage, openCenter],
+  );
+
+  return createElement(
+    BlindBagContext.Provider,
+    { value },
+    children,
+    createElement(ToastBanner, { toast, onDone: () => setToast(null) }),
+    dialog && createElement(ConfirmDialog, { ...dialog, onClose: () => setDialog(null) }),
+    centerOpen && createElement(Suspense, { fallback: null }, createElement(NotificationCenter, { onClose: () => setCenterOpen(false) })),
+  );
+}
+
+/**
+ * Hook dùng trong mọi component:
+ *   const { state, actions, toast, confirm, resetAll, storage, openCenter } = useBlindBagStore();
+ */
+export function useBlindBagStore() {
+  const ctx = useContext(BlindBagContext);
+  if (!ctx) throw new Error('useBlindBagStore phải được dùng bên trong <BlindBagProvider>.');
+  return ctx;
+}

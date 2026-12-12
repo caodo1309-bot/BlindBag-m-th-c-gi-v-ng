@@ -1,0 +1,81 @@
+# Netlify — BlindBag – Ẩm thực giờ vàng (SPA React + Vite)
+# Netlify tự nén Brotli/Gzip và tự bật HTTPS cho tên miền; file này lo build, SPA fallback, cache và header bảo mật.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NPM_FLAGS = "--no-audit --no-fund"
+
+# File tĩnh có thật (index.html, /assets/*, favicon…) luôn được phục vụ trước các rule dưới đây (không có force = true).
+
+# Chunk JS/CSS đã bị xóa sau một lần deploy mới → trả 404 thật (không trả index.html với MIME text/html).
+# Ứng dụng bắt sự kiện vite:preloadError và tự tải lại trang để lấy bản mới.
+[[redirects]]
+  from = "/assets/*"
+  to = "/404.html"
+  status = 404
+
+# SPA fallback: mọi đường dẫn khác (kể cả gõ thẳng /duong-dan-con hoặc F5) trả index.html với mã 200.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Header bảo mật cho mọi đường dẫn. Lưu ý: Netlify GỘP header trùng tên từ nhiều rule,
+# nên Cache-Control chỉ khai báo ở các rule không chồng lấn nhau bên dưới.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+# JS/CSS/font có hash nội dung trong tên → cache 1 năm, không cần hỏi lại server.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# HTML luôn kiểm tra lại (ETag) để người dùng nhận bản mới ngay sau mỗi lần deploy.
+# Các đường dẫn SPA khác (rewrite về index.html) dùng mặc định của Netlify: max-age=0, must-revalidate.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/app.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# File tĩnh không có hash (favicon, ảnh chia sẻ, robots, sitemap): cache 1 ngày.
+[[headers]]
+  for = "/favicon.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/og-image.png"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/robots.txt"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/sitemap.xml"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

@@ -1,0 +1,181 @@
+// Lưu / khôi phục state BlindBag trong localStorage.
+// Mọi thao tác đều bọc try/catch: storage trống, JSON hỏng, sai cấu trúc hay bị trình duyệt chặn
+// đều quay về dữ liệu mẫu, app không bao giờ crash vì storage.
+
+import { PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, createSeedState } from '../data/mockData.js';
+import { normalizeRange, normalizeTime, resumeTime, simTime } from '../utils/timeAndFormat.js';
+import { isScore } from '../utils/rating.js';
+
+export const STORAGE_KEY = 'blindbag_goldhour_v1';
+export const SCHEMA_VERSION = 1;
+const BACKUP_KEY = `${STORAGE_KEY}__hong`; // giữ lại bản lỗi để có thể kiểm tra
+
+/** Các phần state được lưu. Mọi thứ khác (dialog, toast, sheet đang mở) là state tạm của component. */
+const PERSISTED_KEYS = [
+  'bags', 'orders', 'reviews', 'schedules', 'commissionRate', // dữ liệu nghiệp vụ
+  'clock', 'time', 'orderSeq', 'noticeSeq', 'unseenOrders', // đồng hồ & bộ đếm
+  'notices', 'notifiedKeys', 'orderStatusLog', // trung tâm thông báo + chống trùng
+  'ui', // chế độ, tab, bộ lọc đang chọn
+];
+
+const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const isTime = (t) => typeof t === 'string' && /^\d{2}:\d{2}$/.test(t);
+
+/**
+ * Nâng cấp dữ liệu lưu từ bản cũ trước khi kiểm tra, để không phải bỏ dữ liệu của người dùng:
+ * - giờ nhận túi viết lệch chuẩn ("7:30", "19h30") → "HH:mm"; giờ hỏng → khung giờ gốc của suất
+ * - chưa có `reviews` → {}; đánh giá lỗi hoặc gắn với đơn chưa hoàn tất → bỏ riêng đánh giá đó
+ * - chưa có bộ lọc khung giờ → "Tất cả khung giờ"
+ */
+export function migrateData(d) {
+  if (!isObj(d)) return d;
+  const seedBags = Object.fromEntries(createSeedState().bags.map((b) => [b.id, b]));
+  const out = { ...d };
+  if (Array.isArray(d.bags)) {
+    out.bags = d.bags.map((b) => {
+      if (!isObj(b)) return b;
+      const seed = seedBags[b.id];
+      const range = normalizeRange(b.pickupFrom, b.pickupTo, seed ? { from: seed.pickupFrom, to: seed.pickupTo } : undefined);
+      return { ...b, pickupFrom: range.from, pickupTo: range.to, openAt: b.openAt == null ? null : normalizeTime(b.openAt) };
+    });
+  }
+  if (Array.isArray(d.orders)) {
+    const bagById = Object.fromEntries((out.bags ?? []).filter(isObj).map((b) => [b.id, b]));
+    out.orders = d.orders.map((o) => {
+      if (!isObj(o)) return o;
+      const bag = bagById[o.bagId];
+      const range = normalizeRange(o.pickupFrom, o.pickupTo, bag ? { from: bag.pickupFrom, to: bag.pickupTo } : undefined);
+      return { ...o, pickupFrom: range.from, pickupTo: range.to };
+    });
+  }
+  out.reviews = sanitizeReviews(d.reviews, out.orders);
+  // Đồng hồ: bản cũ chỉ có `clock` (phút) → tạo đồng hồ mô phỏng bắt đầu từ phút đó.
+  const t = d.time;
+  if (!(isObj(t) && (t.mode === 'real' || (t.mode === 'sim' && Number.isFinite(t.baseSec) && Number.isFinite(t.baseMs))))) {
+    out.time = simTime((Number.isFinite(d.clock) ? d.clock : 18 * 60 + 45) * 60);
+  }
+  // Thông báo bản cũ chỉ có `text` → bổ sung tiêu đề / thời điểm; bỏ mục hỏng.
+  out.notices = (Array.isArray(d.notices) ? d.notices : [])
+    .filter((n) => isObj(n) && Number.isFinite(n.id) && typeof n.text === 'string')
+    .map((n) => ({ kind: 'info', title: 'Cập nhật đơn hàng', action: '', at: '', key: `legacy:${n.id}`, ...n, read: !!n.read }));
+  out.notifiedKeys = Array.isArray(d.notifiedKeys) ? d.notifiedKeys.filter((k) => typeof k === 'string') : [];
+  // Chưa có nhật ký trạng thái → coi trạng thái hiện tại là đã ghi nhận, tránh "dội" thông báo cũ khi nâng cấp.
+  if (!isObj(d.orderStatusLog) && Array.isArray(out.orders)) {
+    out.orderStatusLog = Object.fromEntries(out.orders.filter(isObj).map((o) => [o.id, o.status]));
+  }
+  if (isObj(out.ui) && !PICKUP_WINDOWS.some((w) => w.id === out.ui.window)) out.ui = { ...out.ui, window: 'all' };
+  // Góc nhìn (landing | app): dữ liệu bản cũ chưa có → để seed quyết định (landing); giá trị lạ → landing.
+  if (isObj(out.ui)) {
+    const { openBagId: _transient, ...ui } = out.ui; // mở chi tiết túi chỉ là lệnh một lần, không khôi phục sau F5
+    out.ui = ui;
+    if ('view' in ui && ui.view !== 'landing' && ui.view !== 'app') out.ui.view = 'landing';
+  }
+  return out;
+}
+
+function sanitizeReviews(reviews, orders) {
+  if (!isObj(reviews) || !Array.isArray(orders)) return {};
+  const done = Object.fromEntries(orders.filter((o) => isObj(o) && o.status === 'done').map((o) => [o.id, o]));
+  const clean = {};
+  for (const [id, r] of Object.entries(reviews)) {
+    const order = done[id];
+    if (!order || !isObj(r) || !isObj(r.scores) || !REVIEW_CRITERIA.every((c) => isScore(r.scores[c.id]))) continue;
+    clean[id] = {
+      orderId: id, storeId: order.storeId, bagId: order.bagId,
+      scores: Object.fromEntries(REVIEW_CRITERIA.map((c) => [c.id, r.scores[c.id]])),
+      tags: Array.isArray(r.tags) ? r.tags.filter((t) => REVIEW_TAGS.includes(t)) : [],
+      note: typeof r.note === 'string' ? r.note.slice(0, 200) : '',
+      createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+      updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : '',
+    };
+  }
+  return clean;
+}
+
+/** Kiểm tra cấu trúc đủ chặt để các component render không lỗi. */
+export function isValidData(d) {
+  if (!isObj(d)) return false;
+  if (!Array.isArray(d.bags) || !Array.isArray(d.orders) || !isObj(d.schedules) || !isObj(d.ui) || !isObj(d.reviews)) return false;
+  if (![0, 15, 25].includes(d.commissionRate)) return false;
+  if (!Number.isFinite(d.clock) || !Number.isFinite(d.orderSeq) || !Array.isArray(d.notices)) return false;
+  const bagIds = new Set();
+  for (const b of d.bags) {
+    if (!isObj(b) || typeof b.id !== 'string' || !Number.isInteger(b.qty) || b.qty < 0) return false;
+    if (!isTime(b.pickupFrom) || !isTime(b.pickupTo) || !(b.openAt === null || isTime(b.openAt))) return false;
+    if (!Array.isArray(d.schedules[b.storeId]?.days) || d.schedules[b.storeId].days.length !== 7) return false;
+    bagIds.add(b.id);
+  }
+  for (const o of d.orders) {
+    if (!isObj(o) || !bagIds.has(o.bagId) || !['pending', 'done', 'refunded'].includes(o.status)) return false;
+    if (!Number.isInteger(o.qty) || !isTime(o.pickupFrom) || !isTime(o.pickupTo)) return false;
+  }
+  return true;
+}
+
+/**
+ * Đọc state đã lưu.
+ * @returns {{ state, issue: null|'empty'|'corrupt'|'blocked', savedAt: string|null }}
+ */
+export function loadPersistedState() {
+  const seed = createSeedState();
+  let raw;
+  try {
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return { state: seed, issue: 'blocked', savedAt: null };
+  }
+  if (raw == null) return { state: seed, issue: 'empty', savedAt: null };
+
+  try {
+    const envelope = JSON.parse(raw);
+    const data = envelope?.schemaVersion === SCHEMA_VERSION ? migrateData(envelope.data) : null;
+    if (!isValidData(data)) throw new Error('Sai cấu trúc');
+    // Trộn với seed để khóa mới (nếu sau này thêm) luôn có giá trị mặc định.
+    const state = { ...seed, ...data, ui: { ...seed.ui, ...data.ui } };
+    state.time = resumeTime(state.time); // F5: đồng hồ mô phỏng chạy tiếp, không lùi
+    return { state, issue: null, savedAt: envelope.savedAt ?? null };
+  } catch {
+    try {
+      window.localStorage.setItem(BACKUP_KEY, raw);
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* không ghi được cũng không sao */
+    }
+    return { state: seed, issue: 'corrupt', savedAt: null };
+  }
+}
+
+/** Ghi state. Trả về thời điểm lưu (chuỗi ISO) hoặc null nếu storage bị chặn / đầy. */
+export function savePersistedState(state) {
+  const data = Object.fromEntries(PERSISTED_KEYS.map((k) => [k, state[k]]));
+  const savedAt = new Date().toISOString();
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, savedAt, data }));
+    return savedAt;
+  } catch {
+    return null;
+  }
+}
+
+/** Xóa dữ liệu đã lưu (dùng khi Đặt lại dữ liệu mẫu). */
+export function clearPersistedState() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(BACKUP_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Đọc một giá trị raw nhận được từ sự kiện `storage` (tab khác vừa ghi). */
+export function parseExternalValue(raw) {
+  try {
+    const envelope = JSON.parse(raw);
+    if (envelope?.schemaVersion !== SCHEMA_VERSION) return null;
+    const data = migrateData(envelope.data);
+    return isValidData(data) ? { ...envelope, data } : null;
+  } catch {
+    return null;
+  }
+}

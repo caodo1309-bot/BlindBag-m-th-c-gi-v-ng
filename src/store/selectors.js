@@ -1,0 +1,80 @@
+import { CATEGORY_LABEL, STORES } from '../data/mockData.js';
+import { calcImpact, discountPercent, matchesWindow, normalizeVi } from '../utils/timeAndFormat.js';
+import { bagRating, storeRating } from '../utils/rating.js';
+import { bagStatus, STATUS_RANK } from '../utils/bagStatus.js';
+
+export const findBag = (state, id) => state.bags.find((b) => b.id === id);
+
+export function selectFilteredBags(state) {
+  const { district, category, status, query, window: pickupWindow = 'all' } = state.ui;
+  const q = normalizeVi(query.trim());
+  return state.bags
+    .map((bag) => ({ bag, store: STORES[bag.storeId], status: bagStatus(bag, state) }))
+    .filter(({ bag, store, status: st }) => {
+      if (district !== 'all' && store.district !== district) return false;
+      if (category !== 'all' && bag.category !== category) return false;
+      if (status !== 'all' && st !== status) return false;
+      if (!matchesWindow(bag, pickupWindow)) return false;
+      if (q && !normalizeVi(`${store.name} ${bag.name} ${CATEGORY_LABEL[bag.category]} ${bag.description}`).includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.store.distanceKm - b.store.distanceKm);
+}
+
+export const hasActiveFilters = ({ ui }) =>
+  ui.district !== 'all' || ui.category !== 'all' || ui.status !== 'all' || (ui.window ?? 'all') !== 'all' || ui.query.trim() !== '';
+
+export const CLEARED_FILTERS = { district: 'all', query: '', category: 'all', status: 'all', window: 'all' };
+
+export const selectStoreRating = (state, storeId) => storeRating(state.reviews, storeId);
+export const selectBagRating = (state, bagId) => bagRating(state.reviews, bagId);
+
+/** Đánh giá của một quán, mới cập nhật trước. */
+export const selectStoreReviews = (state, storeId) =>
+  Object.values(state.reviews).filter((r) => r.storeId === storeId).reverse();
+
+export function selectStoreSummary(state, storeId) {
+  const bags = state.bags.filter((b) => b.storeId === storeId);
+  const sold = bags.reduce((sum, b) => sum + b.soldToday, 0);
+  const gmv = bags.reduce((sum, b) => sum + b.soldToday * b.price, 0);
+  const commission = Math.round((gmv * state.commissionRate) / 100);
+  return { bags, sold, gmv, commission, net: gmv - commission };
+}
+
+export function selectImpact(state) {
+  const done = state.orders.filter((o) => o.status === 'done');
+  return { done, ...calcImpact(done) };
+}
+
+export const selectPendingForBag = (state, bagId) => state.orders.filter((o) => o.bagId === bagId && o.status === 'pending');
+
+/** Số túi khách đã thanh toán giữ chỗ (đơn Đang chờ nhận) của một suất. */
+export const selectReservedQty = (state, bagId) => selectPendingForBag(state, bagId).reduce((s, o) => s + o.qty, 0);
+
+/**
+ * Khi quán thiếu `bagsShort` túi so với số đã giữ chỗ: chọn đơn mới nhất trước để hủy
+ * (khách đặt sớm được ưu tiên giữ suất), tới khi đủ số túi cần cắt.
+ */
+export function selectOrdersToCover(state, bagId, bagsShort) {
+  const picked = [];
+  let covered = 0;
+  for (const o of selectPendingForBag(state, bagId)) { // orders đã xếp mới nhất trước
+    if (covered >= bagsShort) break;
+    picked.push(o);
+    covered += o.qty;
+  }
+  return picked;
+}
+
+/** Thống kê hoàn tiền hôm nay của một quán. */
+export function selectStoreRefunds(state, storeId) {
+  const refunded = state.orders.filter((o) => o.storeId === storeId && o.status === 'refunded' && o.refund?.today);
+  return { count: refunded.length, bags: refunded.reduce((s, o) => s + o.qty, 0), amount: refunded.reduce((s, o) => s + o.refund.amount, 0) };
+}
+
+/** Mọi suất túi kèm cửa hàng + trạng thái, xếp: đang bán trước, rồi giảm giá sâu trước (dùng cho landing). */
+export function selectLiveBags(state) {
+  return state.bags
+    .map((bag) => ({ bag, store: STORES[bag.storeId], status: bagStatus(bag, state) }))
+    .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || discountPercent(b.bag) - discountPercent(a.bag));
+}
