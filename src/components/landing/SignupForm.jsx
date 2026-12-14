@@ -29,7 +29,7 @@ export default function SignupForm() {
       </label>
       <label className="mt-3 grid gap-1 text-sm font-semibold">Khu vực tại TP.HCM
         <select className="field" name="khu" defaultValue="Quận 1">
-          <option>Quận 1</option><option>Quận 3</option><option>Bình Thạnh</option><option>Thủ Đức</option><option>Gò Vấp</option><option>Khu vực khác</option>
+          <option>Quận 1</option><option>Quận 3</option><option>Bình Thạnh</option><option>Phú Nhuận</option><option>Thủ Đức</option><option>Gò Vấp</option><option>Khu vực khác</option>
         </select>
       </label>
       <button type="submit" className="btn-primary mt-5 w-full">Đăng ký cửa hàng</button>

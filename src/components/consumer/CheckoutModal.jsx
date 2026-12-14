@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { AlertTriangle, Clock, CreditCard, Info, Lock, MapPin, QrCode, Smartphone, Wallet, X } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { PAYMENTS, REVIEW_CRITERIA, STORES } from '../../data/mockData.js';
-import { formatNumber, formatVnd } from '../../utils/timeAndFormat.js';
+import { formatDistance, formatNumber, formatVnd, haversineKm } from '../../utils/timeAndFormat.js';
+import { useUserLocation } from '../../hooks/useUserLocation.js';
 import { bagStatus, statusText } from '../../utils/bagStatus.js';
 import { findBag, selectStoreRating } from '../../store/selectors.js';
 import RatingInline from '../common/RatingInline.jsx';
 import { useModal } from '../../hooks/useModal.js';
 import BagArt from '../common/BagArt.jsx';
 import Stepper from '../common/Stepper.jsx';
+import DirectionsLink from './DirectionsLink.jsx';
 
 const PAY_ICON = { momo: Wallet, zalopay: Smartphone, vietqr: QrCode, card: CreditCard };
 
@@ -18,6 +20,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
   const store = STORES[bag.storeId];
   const status = bagStatus(bag, state);
   const rating = selectStoreRating(state, bag.storeId);
+  const location = useUserLocation();
   const [qty, setQty] = useState(1);
   const [payment, setPayment] = useState('momo');
   const closeRef = useModal(onClose);
@@ -44,10 +47,11 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
         <div className="grid gap-4 px-5 pb-8 pt-4">
           <div>
             <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-              {store.name} · <RatingInline avg={rating.avg} count={rating.count} /> · {formatNumber(store.distanceKm)} km
+              {store.name} · <RatingInline avg={rating.avg} count={rating.count} /> · {formatDistance(haversineKm(location, store))}
             </p>
             <h2 id="sheet-title" className="text-2xl font-bold leading-tight">{bag.name}</h2>
             <p className="mt-1 flex gap-1.5 text-sm text-muted"><MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{store.address}</p>
+            <DirectionsLink store={store} className="btn-secondary btn-sm mt-2 w-fit" />
           </div>
 
           <div className="flex items-end justify-between gap-3 border-y border-line py-3">

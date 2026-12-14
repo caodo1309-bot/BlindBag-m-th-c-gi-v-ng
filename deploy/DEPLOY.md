@@ -13,6 +13,8 @@ Bản build (`npm run build`) gồm 3 bước: `vite build` → prerender HTML l
 
 ---
 
+> 🗺️ **Bản đồ Google Maps (tùy chọn):** thêm biến môi trường `VITE_GOOGLE_MAPS_API_KEY` trên Vercel / Netlify / máy build. Xem cách lấy key, giới hạn referrer và quota 300 lượt/ngày trong [`GOOGLE-MAPS.md`](GOOGLE-MAPS.md). Không có key thì app vẫn chạy đầy đủ, chỉ chế độ Bản đồ hiện hướng dẫn cấu hình.
+
 ## 1. Deploy nhanh qua Git (Vercel / Netlify)
 
 Yêu cầu: mã nguồn nằm trên GitHub / GitLab / Bitbucket và **có commit `package-lock.json`** (dùng cho `npm ci`).
@@ -137,4 +139,4 @@ curl -I http://blindbag.vn/                        # 301 → https://
 ## 4. Ghi chú vận hành
 - **Cập nhật bản mới:** người đang mở tab cũ vẫn chạy bình thường, vì asset cũ được giữ thêm 7 ngày (`KEEP_DAYS`). Nếu chunk cũ đã bị xóa, ứng dụng tự tải lại trang **một lần** (sự kiện `vite:preloadError`).
 - **Deploy vào thư mục con hoặc mở file trực tiếp:** dùng `npm run build:portable` (đường dẫn tương đối `./`). Bản mặc định dùng `/`, phù hợp với SPA fallback.
-- **CSP** cho phép `'unsafe-inline'` cho script và style, vì `index.html` có 2 script nhỏ chạy trước (cấu hình `BLINDBAG_CONFIG` và chọn giao diện landing/app). Nếu thêm Google Analytics hoặc API ngoài, cần bổ sung domain vào `script-src` / `connect-src` ở **cả** `vercel.json`, `netlify.toml` và file Nginx.
+- **CSP** cho phép `'unsafe-inline'` cho script và style, vì `index.html` có 2 script nhỏ chạy trước (cấu hình `BLINDBAG_CONFIG` và chọn giao diện landing/app). CSP đã cho phép sẵn các tên miền Google Maps (xem `deploy/GOOGLE-MAPS.md`). Nếu thêm Google Analytics hoặc API ngoài khác, cần bổ sung domain vào `script-src` / `connect-src` ở **cả** `vercel.json`, `netlify.toml` và file Nginx.

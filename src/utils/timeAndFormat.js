@@ -16,8 +16,38 @@ export const normalizeVi = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-
 
 export const discountPercent = (bag) => Math.round(100 - (bag.price / bag.originalPrice) * 100);
 
-export const mapsUrl = (store) =>
-  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${store.name}, ${store.address}`)}`;
+/* ------------------------------------------------------------------ */
+/* Khoảng cách & chỉ đường (miễn phí, không gọi API trả phí)           */
+/* ------------------------------------------------------------------ */
+
+const EARTH_RADIUS_KM = 6371.0088; // bán kính trung bình của Trái Đất (IUGG)
+const toRad = (deg) => (deg * Math.PI) / 180;
+
+/**
+ * Khoảng cách đường chim bay (km) giữa 2 điểm {lat, lng} theo công thức Haversine.
+ * Tính ngay trên trình duyệt nên không tốn lượt gọi Distance Matrix / Routes API.
+ * Đường đi thực tế thường dài hơn khoảng 1,2–1,4 lần trong nội thành.
+ */
+export function haversineKm(from, to) {
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** 0.432 → "450 m" · 1.25 → "1,3 km" · 12.4 → "12 km" */
+export function formatDistance(km) {
+  if (!Number.isFinite(km)) return '';
+  if (km < 1) return `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m`;
+  return `${formatNumber(km, km < 10 ? 1 : 0)} km`;
+}
+
+/**
+ * Link chỉ đường chuẩn của Google Maps (Maps URLs): mở app/web Google Maps với điểm đến là tọa độ quán,
+ * điểm xuất phát là vị trí hiện tại của người dùng. Hoàn toàn miễn phí, không cần API key và
+ * KHÔNG gọi Directions/Routes API.
+ */
+export const directionsUrl = (store) => `https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lng}`;
 
 /** Thứ trong tuần theo kiểu Việt Nam: 0 = Thứ 2 … 6 = Chủ nhật. */
 export const todayIndex = () => (new Date().getDay() + 6) % 7;

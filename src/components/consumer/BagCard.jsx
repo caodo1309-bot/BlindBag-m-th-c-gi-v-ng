@@ -1,14 +1,14 @@
 import { Bell, BellRing, Clock, MapPin } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { CATEGORY_LABEL } from '../../data/mockData.js';
-import { discountPercent, formatNumber, formatVnd } from '../../utils/timeAndFormat.js';
+import { discountPercent, formatDistance, formatVnd } from '../../utils/timeAndFormat.js';
 import { isLowStock, statusText } from '../../utils/bagStatus.js';
 import BagArt from '../common/BagArt.jsx';
 import RatingInline from '../common/RatingInline.jsx';
 import { selectStoreRating } from '../../store/selectors.js';
 import StatusBadge from '../common/StatusBadge.jsx';
 
-export default function BagCard({ bag, store, status, onOpen }) {
+export default function BagCard({ bag, store, status, distanceKm, onOpen }) {
   const { state, actions, toast } = useBlindBagStore();
   const rating = selectStoreRating(state, bag.storeId);
   const low = isLowStock(bag, status);
@@ -36,7 +36,7 @@ export default function BagCard({ bag, store, status, onOpen }) {
         </div>
         <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
           <MapPin size={14} aria-hidden="true" />
-          {store.district} · {formatNumber(store.distanceKm)} km · {CATEGORY_LABEL[bag.category]}
+          {store.district} · {formatDistance(distanceKm)} · {CATEGORY_LABEL[bag.category]}
         </p>
         <p className="font-medium">{bag.name}</p>
 

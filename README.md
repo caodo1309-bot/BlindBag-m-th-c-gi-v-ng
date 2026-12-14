@@ -10,6 +10,7 @@ Landing page + demo ứng dụng săn **túi bất ngờ cuối ngày** tại TP
 
 ```bash
 npm install
+cp .env.example .env   # (tùy chọn) điền VITE_GOOGLE_MAPS_API_KEY để bật chế độ Bản đồ
 npm run dev       # http://localhost:5173
 npm run lint      # ESLint: import/export, biến không dùng, rules-of-hooks (0 cảnh báo)
 npm run build     # vite build + dựng sẵn HTML landing cho SEO → dist/
@@ -41,6 +42,12 @@ Thư mục đầu ra: **`dist/`** · lệnh build: **`npm run build`** (vite bui
 | GitHub Pages / thư mục con / mở file | `npm run build:portable` (đường dẫn tương đối `./`) |
 
 Xem hướng dẫn từng bước, lệnh Certbot và cách kiểm tra Lighthouse trong **[`deploy/DEPLOY.md`](deploy/DEPLOY.md)**.
+
+### Bản đồ & chỉ đường (Google Maps, $0 giai đoạn đầu)
+- Khoảng cách tới quán được tính bằng Haversine trên trình duyệt, từ vị trí GPS. Nếu người dùng từ chối GPS, app dùng trung tâm Quận 1. Không gọi API.
+- Nút **Chỉ đường tới quán** mở link Google Maps URLs, miễn phí và không cần key.
+- Chế độ **Bản đồ** ở màn hình Khám phá chỉ nạp Maps JavaScript API khi người dùng bấm. Key đọc từ `VITE_GOOGLE_MAPS_API_KEY` (xem `.env.example`).
+- Cách lấy key, giới hạn HTTP referrer và đặt quota 300 lượt/ngày: xem **[`deploy/GOOGLE-MAPS.md`](deploy/GOOGLE-MAPS.md)**.
 
 Các tối ưu hiệu năng đang áp dụng:
 - Tách vendor (`vendor-react`, `vendor-icons`).

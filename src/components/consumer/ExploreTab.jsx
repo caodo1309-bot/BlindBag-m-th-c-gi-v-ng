@@ -1,5 +1,7 @@
-import { MapPin, Search } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { List, Map as MapIcon, MapPin, Search } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
+import { useUserLocation } from '../../hooks/useUserLocation.js';
 import { DISTRICTS } from '../../data/mockData.js';
 import { bagStatus } from '../../utils/bagStatus.js';
 import { CLEARED_FILTERS, hasActiveFilters, selectFilteredBags } from '../../store/selectors.js';
@@ -8,11 +10,29 @@ import Container from '../common/Container.jsx';
 import BagArt from '../common/BagArt.jsx';
 import FilterBar from './FilterBar.jsx';
 import BagCard from './BagCard.jsx';
+import LocationStatus from './LocationStatus.jsx';
+
+// Chunk bản đồ (và script Google Maps bên trong) chỉ tải khi người dùng bấm "Bản đồ".
+const MapView = lazy(() => import('./MapView.jsx'));
+
+const VIEWS = [
+  { id: 'list', label: 'Danh sách', Icon: List },
+  { id: 'map', label: 'Bản đồ', Icon: MapIcon },
+];
+// Nhớ chế độ xem trong phiên (đổi tab rồi quay lại vẫn giữ). Không lưu localStorage:
+// tải lại trang luôn về "Danh sách" để không tự nạp Google Maps khi người dùng chưa bấm.
+let lastView = 'list';
 
 export default function ExploreTab({ onOpenBag }) {
   const { state, actions } = useBlindBagStore();
   const setUi = (patch) => actions.setUi(patch);
-  const results = selectFilteredBags(state);
+  const location = useUserLocation({ request: true });
+  const [view, setViewState] = useState(lastView);
+  const setView = (v) => {
+    lastView = v;
+    setViewState(v);
+  };
+  const results = selectFilteredBags(state, location);
   const filtered = hasActiveFilters(state);
   const counts = state.bags.reduce((acc, b) => ({ ...acc, [bagStatus(b, state)]: (acc[bagStatus(b, state)] || 0) + 1 }), {});
   const clear = () => setUi(CLEARED_FILTERS);
@@ -51,10 +71,29 @@ export default function ExploreTab({ onOpenBag }) {
       <FilterBar />
 
       <Container className="py-6 md:py-8">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-xl font-bold">{results.length} túi giờ vàng{filtered ? ' phù hợp' : ''}</h2>
-          {filtered && <button type="button" className="min-h-[44px] px-1 font-semibold text-brand-text underline" onClick={clear}>Đặt lại bộ lọc</button>}
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-xl font-bold">{results.length} túi giờ vàng{filtered ? ' phù hợp' : ''}</h2>
+            {filtered && <button type="button" className="min-h-[44px] px-1 font-semibold text-brand-text underline" onClick={clear}>Đặt lại bộ lọc</button>}
+          </div>
+          <div role="group" aria-label="Chế độ hiển thị" className="inline-flex rounded-xl border border-line bg-surface p-1">
+            {VIEWS.map(({ id, label, Icon }) => {
+              const on = view === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setView(id)}
+                  className={`flex min-h-[40px] items-center gap-1.5 rounded-lg px-3.5 font-semibold ${on ? 'bg-brand-text text-white' : 'text-muted hover:text-ink'}`}
+                >
+                  <Icon size={18} aria-hidden="true" />{label}
+                </button>
+              );
+            })}
+          </div>
         </div>
+        <div className="mb-4"><LocationStatus location={location} /></div>
         {windowOn && results.length > 0 && (
           <p className="-mt-2 mb-4 text-sm text-muted">
             Đang hiện các suất có khung nhận giao với {activeWindow.from} – {activeWindow.to}.{' '}
@@ -62,7 +101,11 @@ export default function ExploreTab({ onOpenBag }) {
           </p>
         )}
 
-        {results.length > 0 ? (
+        {view === 'map' ? (
+          <Suspense fallback={<p role="status" className="py-10 text-center font-semibold text-muted">Đang mở bản đồ…</p>}>
+            <MapView items={results} origin={location} onOpenBag={onOpenBag} />
+          </Suspense>
+        ) : results.length > 0 ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-4 md:gap-5">
             {results.map((r) => <BagCard key={r.bag.id} {...r} onOpen={() => onOpenBag(r.bag.id)} />)}
           </div>

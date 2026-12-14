@@ -1,15 +1,22 @@
-import { CATEGORY_LABEL, STORES } from '../data/mockData.js';
-import { calcImpact, discountPercent, matchesWindow, normalizeVi } from '../utils/timeAndFormat.js';
+import { CATEGORY_LABEL, DEFAULT_LOCATION, STORES } from '../data/mockData.js';
+import { calcImpact, discountPercent, haversineKm, matchesWindow, normalizeVi } from '../utils/timeAndFormat.js';
 import { bagRating, storeRating } from '../utils/rating.js';
 import { bagStatus, STATUS_RANK } from '../utils/bagStatus.js';
 
 export const findBag = (state, id) => state.bags.find((b) => b.id === id);
 
-export function selectFilteredBags(state) {
+/**
+ * Túi khớp bộ lọc, kèm `distanceKm` (đường chim bay) tính từ `origin` = vị trí người dùng
+ * (hoặc trung tâm Quận 1 nếu chưa có GPS). Sắp xếp: còn túi → sắp mở → hết túi…, rồi gần trước.
+ */
+export function selectFilteredBags(state, origin = DEFAULT_LOCATION) {
   const { district, category, status, query, window: pickupWindow = 'all' } = state.ui;
   const q = normalizeVi(query.trim());
   return state.bags
-    .map((bag) => ({ bag, store: STORES[bag.storeId], status: bagStatus(bag, state) }))
+    .map((bag) => {
+      const store = STORES[bag.storeId];
+      return { bag, store, status: bagStatus(bag, state), distanceKm: haversineKm(origin, store) };
+    })
     .filter(({ bag, store, status: st }) => {
       if (district !== 'all' && store.district !== district) return false;
       if (category !== 'all' && bag.category !== category) return false;
@@ -18,7 +25,7 @@ export function selectFilteredBags(state) {
       if (q && !normalizeVi(`${store.name} ${bag.name} ${CATEGORY_LABEL[bag.category]} ${bag.description}`).includes(q)) return false;
       return true;
     })
-    .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.store.distanceKm - b.store.distanceKm);
+    .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.distanceKm - b.distanceKm);
 }
 
 export const hasActiveFilters = ({ ui }) =>

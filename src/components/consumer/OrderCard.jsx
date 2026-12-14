@@ -1,11 +1,12 @@
-import { Clock, MapPin, Navigation, Wallet } from 'lucide-react';
+import { Clock, MapPin, Wallet } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { ORDER_STATUS_LABEL, PAYMENT_LABEL, STORES } from '../../data/mockData.js';
-import { formatVnd, mapsUrl } from '../../utils/timeAndFormat.js';
+import { formatVnd } from '../../utils/timeAndFormat.js';
 import { findBag } from '../../store/selectors.js';
 import { usePickupPhase } from '../../hooks/useClock.js';
 import SlideToConfirm from './SlideToConfirm.jsx';
 import PickupCountdown from './PickupCountdown.jsx';
+import DirectionsLink from './DirectionsLink.jsx';
 
 export default function OrderCard({ order, flash, onPickedUp }) {
   const { state, actions, confirm, toast } = useBlindBagStore();
@@ -64,9 +65,7 @@ export default function OrderCard({ order, flash, onPickedUp }) {
       <SlideToConfirm label="Vuốt để xác nhận đã nhận túi" doneLabel="Đã xác nhận nhận túi" onConfirm={pickup} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <a className="btn-secondary btn-sm" href={mapsUrl(store)} target="_blank" rel="noopener noreferrer">
-          <Navigation size={18} aria-hidden="true" />Xem chỉ đường
-        </a>
+        <DirectionsLink store={store} />
         <button type="button" className="min-h-[44px] px-1 font-semibold text-brand-text underline" onClick={confirmByButton}>Xác nhận bằng nút</button>
       </div>
       <p className="text-sm text-muted">Chỉ xác nhận khi nhân viên đã trao túi cho bạn tại quầy.</p>

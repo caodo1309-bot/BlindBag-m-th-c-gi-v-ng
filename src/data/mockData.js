@@ -17,7 +17,13 @@ export const STATUS_FILTERS = [
   { id: 'upcoming', label: 'Sắp mở bán' },
 ];
 
-export const DISTRICTS = ['Quận 1', 'Quận 3', 'Bình Thạnh', 'Thủ Đức', 'Gò Vấp'];
+export const DISTRICTS = ['Quận 1', 'Quận 3', 'Phú Nhuận', 'Bình Thạnh', 'Gò Vấp', 'Thủ Đức'];
+
+/**
+ * Vị trí mặc định để tính khoảng cách khi người dùng từ chối GPS, trình duyệt không hỗ trợ
+ * hoặc chưa lấy được vị trí: trung tâm Quận 1 (khu Nhà hát Thành phố – đường Đồng Khởi).
+ */
+export const DEFAULT_LOCATION = { lat: 10.7769, lng: 106.7032, label: 'Trung tâm Quận 1' };
 
 export const PAYMENTS = [
   { id: 'momo', label: 'MoMo' },
@@ -71,17 +77,22 @@ export const PICKUP_WINDOWS = [
   { id: 'late', label: 'Cuối ngày (20:00 – 22:00)', short: 'Cuối ngày', from: '20:00', to: '22:00' },
 ];
 
+/**
+ * Cửa hàng mẫu. `lat`/`lng` là tọa độ thực tế (WGS84) của tuyến đường/khu vực ghi trong `address` tại TP.HCM,
+ * dùng để: tính khoảng cách đường chim bay (Haversine, không gọi API), đặt ghim trên bản đồ,
+ * và tạo link chỉ đường Google Maps miễn phí. Tên quán là giả lập.
+ */
 export const STORES = {
-  may: { name: 'Tiệm bánh Mây', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', distanceKm: 1.2, ratingBase: baseRating(4.8, 48) },
-  goc: { name: 'Góc Croissant', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', distanceKm: 0.8, ratingBase: baseRating(4.7, 36) },
-  san: { name: 'Cà phê Sân Thượng', district: 'Bình Thạnh', address: 'Đường D2, Phường 25, Bình Thạnh', distanceKm: 2.4, ratingBase: baseRating(4.6, 22) },
-  batu: { name: 'Cơm nhà Bà Tư', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', distanceKm: 5.1, ratingBase: baseRating(4.6, 31) },
-  kaze: { name: 'Sushi Kaze', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', distanceKm: 1.0, ratingBase: baseRating(4.9, 64) },
-  vuon: { name: 'Vườn Xanh Organic', district: 'Thủ Đức', address: '35 Đường số 6, Phường Linh Chiểu, Thủ Đức', distanceKm: 8.3, ratingBase: baseRating(4.5, 15) },
-  coba: { name: 'Bánh mì Cô Ba', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', distanceKm: 1.5, ratingBase: baseRating(4.6, 27) },
-  moc: { name: 'Trà Mộc', district: 'Gò Vấp', address: '88 Nguyễn Oanh, Phường 7, Gò Vấp', distanceKm: 4.6, ratingBase: baseRating(4.4, 12) },
-  hatde: { name: 'Lò bánh Hạt Dẻ', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', distanceKm: 2.9, ratingBase: baseRating(4.8, 40) },
-  chin: { name: 'Sạp trái cây Chín Mọng', district: 'Quận 1', address: 'Gian 52, chợ Tân Định, Quận 1', distanceKm: 1.7, ratingBase: baseRating(4.5, 18) },
+  may: { name: 'Tiệm bánh Mây', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', lat: 10.78207, lng: 106.68703, ratingBase: baseRating(4.8, 48) },
+  goc: { name: 'Góc Croissant', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', lat: 10.77452, lng: 106.70386, ratingBase: baseRating(4.7, 36) },
+  san: { name: 'Cà phê Sân Thượng', district: 'Bình Thạnh', address: 'Đường D2, Phường 25, Bình Thạnh', lat: 10.80655, lng: 106.71580, ratingBase: baseRating(4.6, 22) },
+  batu: { name: 'Cơm nhà Bà Tư', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', lat: 10.83615, lng: 106.66172, ratingBase: baseRating(4.6, 31) },
+  kaze: { name: 'Sushi Kaze', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', lat: 10.78012, lng: 106.70445, ratingBase: baseRating(4.9, 64) },
+  vuon: { name: 'Vườn Xanh Organic', district: 'Thủ Đức', address: '35 Đường số 6, Phường Linh Chiểu, Thủ Đức', lat: 10.85660, lng: 106.76210, ratingBase: baseRating(4.5, 15) },
+  coba: { name: 'Bánh mì Cô Ba', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', lat: 10.78618, lng: 106.68462, ratingBase: baseRating(4.6, 27) },
+  moc: { name: 'Trà Mộc', district: 'Gò Vấp', address: '88 Nguyễn Oanh, Phường 7, Gò Vấp', lat: 10.83460, lng: 106.67810, ratingBase: baseRating(4.4, 12) },
+  hatde: { name: 'Lò bánh Hạt Dẻ', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', lat: 10.80410, lng: 106.71620, ratingBase: baseRating(4.8, 40) },
+  chin: { name: 'Sạp trái cây Chín Mọng', district: 'Phú Nhuận', address: 'Gian 52, chợ Phú Nhuận, Đường Thích Quảng Đức, Phường 3, Phú Nhuận', lat: 10.79949, lng: 106.68014, ratingBase: baseRating(4.5, 18) },
 };
 
 const BAGS = [
