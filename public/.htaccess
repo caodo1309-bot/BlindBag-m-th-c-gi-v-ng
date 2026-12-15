@@ -1,0 +1,56 @@
+# BlindBag – Ẩm thực giờ vàng · cấu hình cho hosting Apache / LiteSpeed (Hostinger, cPanel…)
+# Vite chép file này từ public/ vào dist/ khi build. Vercel / Netlify / Nginx bỏ qua nó.
+# Chuyển hướng HTTP → HTTPS: bật trong hPanel (Websites → Security → SSL → Force HTTPS).
+
+Options -Indexes -MultiViews
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+ErrorDocument 404 /404.html
+
+<IfModule mod_mime.c>
+  AddType font/woff2 .woff2
+  AddType image/svg+xml .svg
+  AddType application/manifest+json .webmanifest
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Không lộ file ẩn (.env, .git, .assets-manifest…), trừ .well-known (xác minh SSL)
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+  # Chunk JS/CSS không còn tồn tại (sau lần deploy mới) → 404 thật, KHÔNG trả index.html.
+  # Ứng dụng bắt lỗi này (vite:preloadError) và tự tải lại trang một lần.
+  RewriteCond %{REQUEST_URI} ^/assets/
+  RewriteRule ^ - [L]
+
+  # SPA fallback: đường dẫn không phải file / thư mục thật → index.html (mã 200)
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://*.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+  # HTML: luôn hỏi lại server để nhận bản mới ngay sau mỗi lần deploy
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+
+  # JS / CSS / font trong /assets có mã hash trong tên → cache 1 năm, immutable
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css|woff2)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+
+  # File tĩnh không có hash → cache 1 ngày
+  <FilesMatch "^(favicon\.svg|og-image\.png|robots\.txt|sitemap\.xml)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+</IfModule>
