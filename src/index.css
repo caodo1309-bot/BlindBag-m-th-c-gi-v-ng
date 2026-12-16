@@ -30,6 +30,12 @@
 }
 
 @layer components {
+  /* Khung trượt từ dưới lên (đặt đơn, đánh giá, thông báo) trên điện thoại:
+     trình duyệt trong app (Zalo, Facebook, Google, Edge…) và Safari vẽ thanh công cụ ĐÈ lên đáy trang,
+     nên chừa khoảng trống đủ lớn để luôn cuộn được nút cuối cùng lên trên thanh đó. */
+  .sheet-safe-bottom { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
+  @media (min-width: 768px) { .sheet-safe-bottom { padding-bottom: 2rem; } }
+
   .band { padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
   .container-app { @apply mx-auto w-full max-w-[1240px]; }
   .btn { @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-center font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
@@ -69,9 +75,12 @@
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-/* Chuyển góc nhìn Landing ⇄ Demo App: mờ dần vào, không làm dịch layout */
-@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.view-enter { animation: view-in .28s ease-out both; }
+/* Chuyển góc nhìn Landing ⇄ Demo App: chỉ mờ dần vào.
+   KHÔNG animate transform và KHÔNG giữ animation sau khi chạy xong (fill-mode backwards, không phải both):
+   phần tử đang giữ animation transform trở thành khung tham chiếu của mọi `position: fixed` bên trong,
+   làm khung đặt đơn / đánh giá / thanh tab dưới đáy bị đẩy xuống cuối trang thay vì bám màn hình. */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+.view-enter { animation: view-in .28s ease-out backwards; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media (prefers-reduced-motion: reduce) { .view-enter { animation: none; } }
 /* Lúc tải trang: đã biết sẽ mở Demo (hash #app… hoặc localStorage) thì ẩn bản landing dựng sẵn để không nháy */

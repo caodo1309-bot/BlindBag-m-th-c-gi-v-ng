@@ -44,7 +44,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
           </button>
         </div>
 
-        <div className="grid gap-4 px-5 pb-8 pt-4">
+        <div className="sheet-safe-bottom grid gap-4 px-5 pt-4">
           <div>
             <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
               {store.name} · <RatingInline avg={rating.avg} count={rating.count} /> · {formatDistance(haversineKm(location, store))}

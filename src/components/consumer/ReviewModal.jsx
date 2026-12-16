@@ -44,7 +44,7 @@ export default function ReviewModal({ orderId, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="rv-title"
-        className="absolute inset-x-0 bottom-0 grid max-h-[92%] gap-4 overflow-y-auto rounded-t-3xl bg-surface px-5 pb-8 pt-5 shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[480px] md:rounded-l-3xl md:rounded-tr-none"
+        className="absolute inset-x-0 bottom-0 grid max-h-[92%] gap-4 sheet-safe-bottom overflow-y-auto rounded-t-3xl bg-surface px-5 pt-5 shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[480px] md:rounded-l-3xl md:rounded-tr-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div>

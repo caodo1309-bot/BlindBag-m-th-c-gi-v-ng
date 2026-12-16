@@ -41,7 +41,7 @@ export default function NotificationCenter({ onClose }) {
           </div>
         </header>
 
-        <ul className="flex-1 divide-y divide-line overflow-y-auto">
+        <ul className="sheet-safe-bottom flex-1 divide-y divide-line overflow-y-auto">
           {list.length === 0 && (
             <li className="px-5 py-10 text-center text-muted">{filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Chưa có thông báo nào. Cập nhật đơn hàng và cảnh báo sát giờ nhận túi sẽ hiện ở đây.'}</li>
           )}
