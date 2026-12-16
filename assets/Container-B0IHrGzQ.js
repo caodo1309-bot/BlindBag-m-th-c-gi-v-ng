@@ -1,0 +1,1 @@
+import{j as a}from"./vendor-react-7COP4P7b.js";function o({as:s="div",className:n="",innerClassName:r="",children:e,...i}){return a.jsx(s,{className:`band ${n}`,...i,children:a.jsx("div",{className:`container-app ${r}`,children:e})})}export{o as C};

@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-DEpMWgT2.js","assets/index-DUsvGOX1.js"])))=>i.map(i=>d[i]);
+import{_ as r}from"./index-DPMgZY7f.js";import{r as o}from"./index-DUsvGOX1.js";import"./vendor-react-7COP4P7b.js";import"./vendor-icons-F4_5GbeR.js";const m=o("SplashScreen",{web:()=>r(()=>import("./web-DEpMWgT2.js"),__vite__mapDeps([0,1])).then(e=>new e.SplashScreenWeb)});export{m as SplashScreen};
