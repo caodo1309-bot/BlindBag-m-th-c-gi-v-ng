@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Clock, Info, Loader2, Lock, MapPin, QrCode, Wallet, X, Zap } from 'lucide-react';
+import { AlertTriangle, Clock, Info, Loader2, Lock, MapPin, QrCode, Smartphone, Wallet, X, Zap } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useWallet } from '../../hooks/useWallet.js';
 import { CHECKOUT_PAYMENTS, REVIEW_CRITERIA, STORES } from '../../data/mockData.js';
@@ -16,7 +16,12 @@ import Stepper from '../common/Stepper.jsx';
 import DirectionsLink from './DirectionsLink.jsx';
 import TopUpSheet from './TopUpSheet.jsx';
 
-const PAY_ICON = { wallet: Wallet, vietqr: QrCode };
+const PAY_ICON = { wallet: Wallet, momo: Smartphone, vietqr: QrCode };
+const PAY_HINT = {
+  momo: 'Mở app MoMo để xác nhận, đơn tự cập nhật khi thanh toán xong',
+  vietqr: 'Quét mã VietQR bằng app ngân hàng, tự xác nhận khi nhận tiền',
+};
+const PAY_SHORT = { wallet: 'bằng Ví', momo: 'qua MoMo', vietqr: 'qua VietQR' };
 /** Gợi ý số tiền nạp nhanh: phần còn thiếu, làm tròn lên bội số 10.000đ. */
 const topUpFor = (shortfall) => Math.max(WALLET_LIMITS.minTopup, Math.ceil(shortfall / 10000) * 10000);
 
@@ -51,7 +56,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
         ? `Đơn ${r.orderId} đã được tạo trước đó — không trừ tiền lần 2.`
         : payment === 'wallet'
           ? `Đã trừ ${formatVnd(total)} từ Ví BlindBag. Mã đơn ${r.orderId}.`
-          : `Đã nhận chuyển khoản VietQR ${formatVnd(total)} (giả lập). Mã đơn ${r.orderId}.`);
+          : `Đã nhận thanh toán ${payment === 'momo' ? 'MoMo' : 'VietQR'} ${formatVnd(total)} (giả lập). Mã đơn ${r.orderId}.`);
       onBooked(r.orderId);
     } catch (e) {
       setError(e);
@@ -146,7 +151,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
                           <span className="block text-sm text-muted">
                             {p.id === 'wallet'
                               ? <>Số dư: <b className={shortfall > 0 ? 'text-danger-text' : 'text-ink'}>{formatVnd(customer.available)}</b> · trừ ngay, 1 chạm</>
-                              : 'Quét mã VietQR bằng app ngân hàng, tự xác nhận khi nhận tiền'}
+                              : PAY_HINT[p.id]}
                           </span>
                         </span>
                         {p.id === 'wallet' && <Zap size={18} className="shrink-0 text-gold" aria-hidden="true" />}
@@ -183,7 +188,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
               <button type="button" className="btn-primary" onClick={pay} disabled={paying || blocked} aria-busy={paying}>
                 {paying
                   ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" />Đang xử lý thanh toán…</>
-                  : `Thanh toán giữ chỗ ${payment === 'wallet' ? 'bằng Ví' : 'qua VietQR'} · ${formatVnd(total)}`}
+                  : `Thanh toán giữ chỗ ${PAY_SHORT[payment]} · ${formatVnd(total)}`}
               </button>
             </>
           ) : (

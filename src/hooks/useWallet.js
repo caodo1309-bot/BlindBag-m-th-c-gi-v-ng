@@ -10,6 +10,7 @@
 // Bảng ánh xạ khi chuyển sang Supabase (thay thân hàm bằng supabase.rpc, giữ nguyên giao diện hook):
 //   bookBag(payment='wallet')  → rpc('book_bag_with_wallet', { p_bag_id, p_quantity, p_idempotency_key })
 //   bookBag(payment='vietqr')  → rpc('create_vietqr_order', …)  (đơn xác nhận qua webhook handle_bank_transfer)
+//   bookBag(payment='momo')    → rpc('create_momo_order', …) → chuyển sang payUrl MoMo (đơn xác nhận qua IPN handle_momo_ipn)
 //   simulateTopupWebhook       → không có ở client thật: Edge Function payos-webhook gọi handle_bank_transfer
 //   saveBankAccount            → rpc('upsert_merchant_bank_account', …)
 //   requestPayout              → rpc('request_merchant_payout', …)
@@ -63,7 +64,7 @@ export function useWallet() {
     }
   }, [getState]);
 
-  /** Đặt giữ chỗ. payment: 'wallet' (trừ số dư ví) | 'vietqr' (chuyển khoản trực tiếp, xác nhận giả lập). */
+  /** Đặt giữ chỗ. payment: 'wallet' (trừ số dư ví) | 'momo' | 'vietqr' (cổng ngoài, xác nhận giả lập trong demo). */
   const bookBag = useCallback(({ bagId, qty, payment, idemKey }) => run('book', (s) => {
     const done = s.orders.find((o) => o.idemKey === idemKey);
     if (done) return { orderId: done.id, replayed: true };

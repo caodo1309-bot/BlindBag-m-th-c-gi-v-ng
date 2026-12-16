@@ -89,7 +89,7 @@ export function blindBagReducer(state, action) {
       // book_bag_with_wallet / thanh toán VietQR: kiểm tra → trừ tồn kho → tạo đơn → ghi sổ, tất cả hoặc không gì cả.
       const b = bag(action.bagId);
       if (!action.idemKey || s.orders.some((o) => o.idemKey === action.idemKey)) return state; // bấm 2 lần / gửi lại
-      if (!['wallet', 'vietqr'].includes(action.payment)) return state;
+      if (!['wallet', 'momo', 'vietqr'].includes(action.payment)) return state;
       if (bagStatus(b, s) !== 'available' || !Number.isInteger(action.qty) || action.qty < 1 || action.qty > b.qty) return state;
       if (s.orders.some((o) => o.id === action.orderId)) return state;
       b.qty -= action.qty;

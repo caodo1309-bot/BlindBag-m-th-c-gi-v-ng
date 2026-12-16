@@ -6,6 +6,7 @@
 |---|---|---|
 | Backend tài chính (bảng, RLS, RPC) | `supabase/wallet_schema.sql` | Đã chạy thử trên PostgreSQL 16: 75 kiểm tra nghiệp vụ + thử tranh chấp song song (`supabase/tests/`). |
 | Webhook nạp tiền / thanh toán VietQR | `supabase/functions/payos-webhook/index.ts` | Xác thực chữ ký PayOS rồi gọi `handle_bank_transfer`. |
+| IPN thanh toán MoMo | `supabase/functions/momo-ipn/index.ts` | Xác thực chữ ký HMAC của MoMo rồi gọi `handle_momo_ipn`. |
 | Giao diện + hook | `src/hooks/useWallet.js`, `CustomerWalletTab.jsx`, `TopUpSheet.jsx`, `CheckoutModal.jsx`, `MerchantWalletPanel.jsx` | Bản demo chạy trên **sổ cái cục bộ** `src/store/walletLedger.js` (localStorage), áp đúng các quy tắc của SQL. Không có tiền thật. |
 
 Ứng dụng hiện **chưa có đăng nhập / Supabase**. Khi thêm Supabase Auth, chỉ cần thay thân các hàm trong `useWallet.js` bằng `supabase.rpc(...)` (bảng ánh xạ ở đầu file). Giao diện và mã lỗi (`src/utils/walletErrors.js`) giữ nguyên, vì RPC trả về cùng mã lỗi (`INSUFFICIENT_FUNDS`, `OUT_OF_STOCK`…).
@@ -31,13 +32,13 @@
 |---|---|---|---|
 | Nạp tiền (webhook) | available + (`topup`) | | |
 | Đặt túi bằng Ví | available − (`order_payment`) | pending + net (`order_escrow`) | pending + phí (`commission_escrow`) |
-| Đặt túi bằng VietQR (webhook khớp số tiền) | | pending + net | pending + phí |
+| Đặt túi bằng VietQR / MoMo (webhook khớp số tiền) | | pending + net | pending + phí |
 | Quán hủy / báo hết suất | available + 100% (`order_refund`) | pending − net (`pending_reversal`) | pending − phí (`commission_reversal`) |
 | Khách nhận túi / quá giờ 30 phút | | pending → available (`order_settlement`) | pending → available (`commission_settlement`) |
 | Quán tạo lệnh rút (≥ 100.000đ) | | available − (`payout_request`) | |
 | Admin từ chối lệnh rút | | available + (`payout_reversal`) | |
 
-Chuyển khoản VietQR sai số tiền, hoặc cho đơn đã hết hạn giữ chỗ, sẽ được **cộng vào ví khách** để không mất tiền.
+Thanh toán VietQR / MoMo sai số tiền, hoặc cho đơn đã hết hạn giữ chỗ, sẽ được **cộng vào ví khách** để không mất tiền.
 
 ## Triển khai lên Supabase
 
@@ -56,6 +57,17 @@ Chuyển khoản VietQR sai số tiền, hoặc cho đơn đã hết hạn giữ
    ```
 
    Sau đó khai báo URL webhook trong PayOS: `https://<project-ref>.supabase.co/functions/v1/payos-webhook`.
+   MoMo (cần tài khoản doanh nghiệp MoMo):
+
+   ```bash
+   supabase secrets set MOMO_PARTNER_CODE=<...> MOMO_ACCESS_KEY=<...> MOMO_SECRET_KEY=<...>
+   ```
+
+   ```bash
+   supabase functions deploy momo-ipn --no-verify-jwt
+   ```
+
+   Khi tạo giao dịch MoMo ở phía server: `orderId = "BB<order_no>"` (lấy từ `create_momo_order`), `amount = gross_amount`, `ipnUrl = https://<project-ref>.supabase.co/functions/v1/momo-ipn`.
 4. Cấp quyền Admin cho tài khoản vận hành (chỉ làm trong SQL Editor):
 
    ```sql

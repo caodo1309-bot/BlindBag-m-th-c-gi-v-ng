@@ -35,6 +35,7 @@ export const PAYMENTS = [
 /** Phương thức thanh toán khi đặt túi (các phương thức cũ ở trên chỉ còn dùng để hiển thị đơn cũ). */
 export const CHECKOUT_PAYMENTS = [
   { id: 'wallet', label: 'Số dư Ví BlindBag' },
+  { id: 'momo', label: 'Ví MoMo' },
   { id: 'vietqr', label: 'Chuyển khoản trực tiếp VietQR' },
 ];
 export const PAYMENT_LABEL = { ...Object.fromEntries(PAYMENTS.map((p) => [p.id, p.label])), wallet: 'Ví BlindBag' };

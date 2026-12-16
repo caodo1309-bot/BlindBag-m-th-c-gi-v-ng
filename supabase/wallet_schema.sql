@@ -94,7 +94,7 @@ create table if not exists public.orders (
   commission_bps    integer not null check (commission_bps between 0 and 5000),
   platform_fee      bigint not null check (platform_fee >= 0),
   merchant_net      bigint not null check (merchant_net >= 0),
-  payment_method    text not null check (payment_method in ('wallet', 'vietqr')),
+  payment_method    text not null,
   status            text not null check (status in (
                       'awaiting_payment',     -- VietQR: đang giữ túi chờ chuyển khoản
                       'paid_pending_pickup',  -- đã thanh toán, chờ khách tới nhận
@@ -117,6 +117,10 @@ create table if not exists public.orders (
   check (platform_fee + merchant_net = gross_amount),
   check (gross_amount = unit_price * quantity)
 );
+-- Phương thức thanh toán: Ví BlindBag, chuyển khoản VietQR, ví MoMo (đặt lại ràng buộc để chạy lại file trên DB cũ vẫn cập nhật).
+alter table public.orders drop constraint if exists orders_payment_method_check;
+alter table public.orders add constraint orders_payment_method_check check (payment_method in ('wallet', 'vietqr', 'momo'));
+
 create index if not exists orders_customer_idx on public.orders (customer_id, created_at desc);
 create index if not exists orders_store_idx on public.orders (store_id, created_at desc);
 create index if not exists orders_settle_due_idx on public.orders (pickup_end)
@@ -657,10 +661,10 @@ begin
 end $$;
 
 /**
- * Đặt túi, trả bằng Chuyển khoản trực tiếp VietQR: giữ túi 15 phút ở trạng thái awaiting_payment.
- * Client hiển thị mã QR (PayOS / VietQR) với nội dung "BB<order_no>"; webhook gọi handle_bank_transfer.
+ * Đặt túi, trả qua cổng ngoài (VietQR / MoMo): giữ túi 15 phút ở trạng thái awaiting_payment.
+ * Tiền chỉ được ghi sổ khi webhook đã xác thực báo thành công (handle_bank_transfer / handle_momo_ipn).
  */
-create or replace function public.create_vietqr_order(p_bag_id uuid, p_quantity integer, p_idempotency_key text)
+create or replace function public._create_gateway_order(p_bag_id uuid, p_quantity integer, p_idempotency_key text, p_method text)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -679,9 +683,21 @@ begin
     if o.customer_id <> v_uid then perform public._raise('IDEMPOTENCY_KEY_REUSED'); end if;
     return public._order_json(o, true);
   end if;
-  o := public._new_order(v_uid, b, p_quantity, 'vietqr', 'awaiting_payment', v_key);
+  o := public._new_order(v_uid, b, p_quantity, p_method, 'awaiting_payment', v_key);
   return public._order_json(o, false);
 end $$;
+
+-- Chuyển khoản trực tiếp VietQR: client hiện mã QR với nội dung "BB<order_no>".
+create or replace function public.create_vietqr_order(p_bag_id uuid, p_quantity integer, p_idempotency_key text)
+returns jsonb language sql security definer set search_path = public, pg_temp as $$
+  select public._create_gateway_order(p_bag_id, p_quantity, p_idempotency_key, 'vietqr')
+$$;
+
+-- Ví MoMo: server (Edge Function momo-create, giữ secret key) tạo payUrl với orderId = "BB<order_no>", amount = gross_amount.
+create or replace function public.create_momo_order(p_bag_id uuid, p_quantity integer, p_idempotency_key text)
+returns jsonb language sql security definer set search_path = public, pg_temp as $$
+  select public._create_gateway_order(p_bag_id, p_quantity, p_idempotency_key, 'momo')
+$$;
 
 -- Khách xác nhận đã nhận túi tại quầy → đơn picked_up → đối soát ngay tiền cho quán.
 create or replace function public.confirm_order_pickup(p_order_id uuid)
@@ -920,7 +936,7 @@ begin
   return n;
 end $$;
 
--- Cron: nhả túi của đơn VietQR quá hạn chuyển khoản.
+-- Cron: nhả túi của đơn VietQR / MoMo quá hạn thanh toán.
 create or replace function public.release_expired_vietqr_holds()
 returns integer
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -944,6 +960,36 @@ begin
 end $$;
 
 /**
+ * Ghi nhận tiền từ cổng thanh toán cho đơn BB<order_no> (khóa bag → order → wallets).
+ * Đúng đơn đang chờ & đúng số tiền → đơn đã thanh toán + ký quỹ cho quán.
+ * Đơn đã hết hạn / đã trả / sai số tiền → cộng toàn bộ vào ví khách để không mất tiền.
+ */
+create or replace function public._apply_order_payment(
+  p_order_no bigint, p_amount bigint, p_key text, p_provider text, p_provider_ref text)
+returns text
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_bag uuid;
+  o public.orders;
+  cw uuid;
+begin
+  select bag_id into v_bag from public.orders where order_no = p_order_no;
+  if v_bag is null then return 'unmatched_order'; end if;
+  perform 1 from public.bags where id = v_bag for update;
+  select * into o from public.orders where order_no = p_order_no for update;
+  if o.status = 'awaiting_payment' and p_amount = o.gross_amount then
+    update public.orders set status = 'paid_pending_pickup', paid_at = now(), settlement_status = 'escrow'
+     where id = o.id returning * into o;
+    perform public._escrow_order(o);
+    return 'order_paid';
+  end if;
+  cw := public._customer_wallet_id(o.customer_id);
+  perform public._ledger_post(cw, 'topup', p_amount, 0, p_key, o.id, null,
+    'Tiền trả cho BB' || o.order_no || ' qua ' || p_provider || ' được cộng vào ví (đơn ' || o.status || ')', '{}'::jsonb, p_provider_ref);
+  return 'order_mismatch_credited_to_wallet';
+end $$;
+
+/**
  * WEBHOOK NGÂN HÀNG / PayOS (chỉ service_role — gọi từ Edge Function đã xác thực chữ ký).
  * Nội dung chuyển khoản quyết định đích:
  *   "NAP <mã ví 8 ký tự>"  → nạp tiền vào Ví khách (topup)
@@ -960,8 +1006,6 @@ declare
   v_code text;
   v_no bigint;
   v_profile uuid;
-  v_bag uuid;
-  o public.orders;
   cw uuid;
   tx public.wallet_transactions;
   v_result text;
@@ -994,30 +1038,43 @@ begin
       end if;
     end if;
   elsif v_no is not null then
-    select bag_id into v_bag from public.orders where order_no = v_no;
-    if v_bag is null then
-      v_result := 'unmatched_order';
-    else
-      perform 1 from public.bags where id = v_bag for update;
-      select * into o from public.orders where order_no = v_no for update;
-      if o.status = 'awaiting_payment' and p_amount = o.gross_amount then
-        update public.orders set status = 'paid_pending_pickup', paid_at = now(), settlement_status = 'escrow'
-         where id = o.id returning * into o;
-        perform public._escrow_order(o);
-        v_result := 'order_paid';
-      else
-        -- Đơn đã hết hạn / đã trả / sai số tiền: không mất tiền khách — cộng toàn bộ vào ví để dùng hoặc được hỗ trợ.
-        cw := public._customer_wallet_id(o.customer_id);
-        tx := public._ledger_post(cw, 'topup', p_amount, 0, v_key, o.id, null,
-          'Tiền chuyển cho BB' || o.order_no || ' được cộng vào ví (đơn ' || o.status || ')', '{}'::jsonb, p_provider_ref);
-        v_result := 'order_mismatch_credited_to_wallet';
-      end if;
-    end if;
+    v_result := public._apply_order_payment(v_no, p_amount, v_key, p_provider, p_provider_ref);
   else
     v_result := 'unmatched_description';  -- chờ Admin đối soát thủ công
   end if;
 
   update public.payment_webhook_events set result = v_result where provider = p_provider and event_ref = p_provider_ref;
+  return jsonb_build_object('replayed', false, 'result', v_result);
+end $$;
+
+/**
+ * IPN của MoMo (chỉ service_role — gọi từ Edge Function momo-ipn đã xác thực chữ ký HMAC-SHA256).
+ * resultCode = 0 → thanh toán thành công cho đơn "BB<order_no>". Idempotent theo transId.
+ */
+create or replace function public.handle_momo_ipn(
+  p_order_no bigint, p_amount bigint, p_trans_id text, p_result_code integer, p_payload jsonb default '{}'::jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_result text;
+begin
+  if coalesce(p_trans_id, '') = '' or p_order_no is null then perform public._raise('INVALID_WEBHOOK'); end if;
+  if p_amount is null or p_amount <= 0 then perform public._raise('INVALID_AMOUNT'); end if;
+
+  insert into public.payment_webhook_events (provider, event_ref, amount, description, payload)
+  values ('momo', p_trans_id, p_amount, 'BB' || p_order_no, coalesce(p_payload, '{}'::jsonb))
+  on conflict (provider, event_ref) do nothing;
+  if not found then
+    select result into v_result from public.payment_webhook_events where provider = 'momo' and event_ref = p_trans_id;
+    return jsonb_build_object('replayed', true, 'result', v_result);
+  end if;
+
+  if p_result_code <> 0 then
+    v_result := 'payment_failed';   -- khách hủy / lỗi: không ghi tiền, đơn sẽ được nhả khi hết hạn giữ chỗ
+  else
+    v_result := public._apply_order_payment(p_order_no, p_amount, 'momo:' || p_trans_id, 'momo', p_trans_id);
+  end if;
+  update public.payment_webhook_events set result = v_result where provider = 'momo' and event_ref = p_trans_id;
   return jsonb_build_object('replayed', false, 'result', v_result);
 end $$;
 
@@ -1133,6 +1190,7 @@ revoke execute on all functions in schema public from public, anon, authenticate
 grant execute on function
   public.book_bag_with_wallet(uuid, integer, text),
   public.create_vietqr_order(uuid, integer, text),
+  public.create_momo_order(uuid, integer, text),
   public.confirm_order_pickup(uuid),
   public.open_order_dispute(uuid, text),
   public.merchant_refund_order(uuid, boolean, text),
@@ -1149,6 +1207,7 @@ to authenticated;
 
 grant execute on function
   public.handle_bank_transfer(text, text, bigint, text, jsonb),
+  public.handle_momo_ipn(bigint, bigint, text, integer, jsonb),
   public.settle_due_orders(integer),
   public.release_expired_vietqr_holds(),
   public.settle_order_to_merchant_wallet(uuid)

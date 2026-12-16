@@ -173,6 +173,27 @@ select t.ok((select available_balance = 40000 from public.wallets where owner_id
 update public.orders set payment_due_at = now() - interval '1 minute' where idempotency_key = 'key-B-qr0002';
 select t.ok(public.release_expired_vietqr_holds() = 1, 'nhả túi của đơn VietQR quá hạn');
 
+-- ---------- Ví MoMo ----------
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', false);
+select public.create_momo_order('00000000-0000-0000-0000-0000000000b1', 1, 'key-B-momo01');
+select public.create_momo_order('00000000-0000-0000-0000-0000000000b1', 1, 'key-B-momo02');
+select t.err($$select public.handle_momo_ipn(1, 45000, 'MM-hack', 0)$$, 'permission denied', 'client không giả IPN MoMo được');
+reset role;
+select t.ok((select payment_method = 'momo' and status = 'awaiting_payment' from public.orders where idempotency_key = 'key-B-momo01'), 'MoMo: đơn giữ túi chờ thanh toán');
+set role service_role;
+select t.ok((select public.handle_momo_ipn((select order_no from public.orders where idempotency_key = 'key-B-momo01'), 45000, 'MM-0001', 0) ->> 'result') = 'order_paid', 'IPN MoMo thành công → đơn đã thanh toán');
+select t.ok((select (public.handle_momo_ipn((select order_no from public.orders where idempotency_key = 'key-B-momo01'), 45000, 'MM-0001', 0) ->> 'replayed')::boolean), 'IPN MoMo bắn lại → không ghi lần 2');
+select t.ok((select public.handle_momo_ipn((select order_no from public.orders where idempotency_key = 'key-B-momo02'), 45000, 'MM-0002', 1006) ->> 'result') = 'payment_failed', 'IPN MoMo thất bại (khách hủy) → không ghi tiền');
+reset role;
+select t.ok((select status = 'paid_pending_pickup' and settlement_status = 'escrow' from public.orders where idempotency_key = 'key-B-momo01'), 'đơn MoMo vào escrow cho quán');
+select t.ok((select status = 'awaiting_payment' from public.orders where idempotency_key = 'key-B-momo02'), 'đơn MoMo thất bại vẫn chờ, sẽ được nhả khi hết hạn');
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000cc","role":"authenticated"}', false);
+select t.ok((select (public.merchant_refund_order((select id from public.orders where idempotency_key = 'key-B-momo01')) ->> 'status') = 'refunded'), 'quán hủy đơn MoMo → hoàn 100% về Ví BlindBag');
+reset role;
+select t.ok((select available_balance = 85000 from public.wallets where owner_id = '00000000-0000-0000-0000-00000000000b'), 'ví B: 40.000đ + 45.000đ hoàn từ đơn MoMo');
+
 -- ---------- Bảo vệ ở tầng DB (kể cả superuser) ----------
 select t.err($$update public.wallets set available_balance = available_balance + 1 where kind = 'platform'$$, 'DIRECT_BALANCE_UPDATE_FORBIDDEN', 'UPDATE số dư trực tiếp bị trigger chặn');
 select t.err($$delete from public.wallet_transactions where id = 1$$, 'LEDGER_IMMUTABLE', 'sổ cái không xóa được');
