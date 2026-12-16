@@ -49,6 +49,34 @@ Yêu cầu: mã nguồn nằm trên GitHub / GitLab / Bitbucket và **có commit
 
 ---
 
+## 1b. Hostinger (gói Starter / Premium: hosting web không chạy Node.js)
+
+Hosting web chỉ phục vụ file tĩnh, nên **không được** cho Hostinger tự deploy nhánh `main`. Nhánh này chứa mã nguồn chưa build; nếu deploy nó, trang sẽ trắng hoặc báo lỗi, và thư mục `.git` bị lộ ra web. Thay vào đó:
+
+1. Mỗi lần push lên `main`, workflow `.github/workflows/deploy-hostinger.yml` sẽ:
+   - chạy `npm ci`, lint và build;
+   - thay tên miền mẫu bằng `SITE_URL` (mặc định `https://thucungani.site/`);
+   - đẩy thư mục `dist/` sang nhánh **`hostinger`**.
+2. Trong hPanel, vào **Websites → Manage → Advanced → Git** và bật auto-deploy với:
+   - repo này
+   - **branch `hostinger`**
+   - thư mục: để trống (gốc `public_html`)
+3. Thêm cấu hình (nếu cần) trong **GitHub → Settings → Secrets and variables → Actions**:
+   - Secret `VITE_GOOGLE_MAPS_API_KEY`
+   - Variable `VITE_GOOGLE_MAPS_MAP_ID`
+   - Variable `SITE_URL`
+4. Theo dõi tiến trình ở tab **Actions** trên GitHub. Sau khi workflow xong khoảng 1 phút, Hostinger tự lấy bản mới.
+
+File `public/.htaccess` (được chép vào bản build) lo các phần sau trên LiteSpeed/Apache:
+- SPA fallback
+- chặn file ẩn (`.git`, `.env`)
+- cache 1 năm cho `/assets`
+- header bảo mật và CSP
+
+Bật HTTPS và Force HTTPS trong hPanel (mục SSL).
+
+---
+
 ## 2. VPS Ubuntu + Nginx
 
 ### 2.1 Chuẩn bị VPS (làm 1 lần)

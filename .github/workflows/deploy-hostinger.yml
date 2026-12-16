@@ -1,0 +1,76 @@
+# Build BlindBag rồi đẩy bản build (dist/) sang nhánh "hostinger".
+# Hostinger (gói Starter, không build được Node.js) tự deploy nhánh "hostinger" mỗi khi nhánh này thay đổi
+# (hPanel → Websites → Advanced → Git → auto-deploy: repo này, nhánh hostinger, thư mục gốc).
+#
+# Tùy chọn trong GitHub → Settings → Secrets and variables → Actions:
+#   Secret   VITE_GOOGLE_MAPS_API_KEY  key Google Maps (để trống → chế độ Bản đồ hiện hướng dẫn)
+#   Variable VITE_GOOGLE_MAPS_MAP_ID   Map ID cho ghim giá (để trống → DEMO_MAP_ID)
+#   Variable SITE_URL                  URL thật, có "/" cuối (mặc định https://thucungani.site/)
+name: Build & deploy Hostinger
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hostinger-deploy
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cài thư viện
+        run: npm ci --no-audit --no-fund
+
+      - name: Kiểm tra code (ESLint)
+        run: npm run lint
+
+      - name: Build (vite build + prerender landing)
+        run: npm run build
+        env:
+          VITE_GOOGLE_MAPS_API_KEY: ${{ secrets.VITE_GOOGLE_MAPS_API_KEY }}
+          VITE_GOOGLE_MAPS_MAP_ID: ${{ vars.VITE_GOOGLE_MAPS_MAP_ID }}
+
+      - name: Thay tên miền mẫu bằng tên miền thật (canonical, Open Graph, sitemap, robots)
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://thucungani.site/' }}
+        run: sed -i "s#https://blindbag\.example/#${SITE_URL}#g" dist/index.html dist/robots.txt dist/sitemap.xml
+
+      - name: Bỏ file nén sẵn .gz/.br (LiteSpeed của Hostinger tự nén)
+        run: find dist \( -name '*.gz' -o -name '*.br' \) -delete
+
+      - name: Đẩy dist/ sang nhánh hostinger
+        env:
+          REPO_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: |
+          set -e
+          # Giữ lịch sử nhánh (không force-push) để Hostinger "git pull" được bình thường.
+          if git ls-remote --exit-code --heads "$REPO_URL" hostinger >/dev/null; then
+            git clone --quiet --depth 1 --branch hostinger "$REPO_URL" out
+          else
+            mkdir out && git -C out init -q -b hostinger && git -C out remote add origin "$REPO_URL"
+          fi
+          find out -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a dist/. out/
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Bản build không đổi, bỏ qua."
+            exit 0
+          fi
+          git commit -q -m "Build từ main ${GITHUB_SHA::7}"
+          git push origin hostinger

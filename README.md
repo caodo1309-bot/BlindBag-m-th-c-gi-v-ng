@@ -38,6 +38,7 @@ Thư mục đầu ra: **`dist/`** · lệnh build: **`npm run build`** (vite bui
 |---|---|
 | Vercel | `vercel.json`: SPA rewrite, cache 1 năm cho `/assets`, header bảo mật |
 | Netlify | `netlify.toml`: build, redirect `/* → /index.html 200`, header |
+| Hostinger (hosting web) | `public/.htaccess` + GitHub Actions `.github/workflows/deploy-hostinger.yml` → nhánh `hostinger` |
 | VPS Ubuntu + Nginx | `deploy/nginx-blindbag.conf` + `deploy/deploy-vps.sh` |
 | GitHub Pages / thư mục con / mở file | `npm run build:portable` (đường dẫn tương đối `./`) |
 
