@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { BlindBagProvider } from './hooks/useBlindBagStore.js';
 import { ClockProvider } from './hooks/useClock.js';
+import { initNativeShell } from './utils/platform.js';
 import './styles/fonts.css';
 import './index.css';
 
@@ -16,6 +17,9 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('blindbag_chunk_reload'), 10000));
+
+// App Android/iOS: thanh trạng thái theo màu thương hiệu + ẩn màn hình chờ (no-op trên web).
+initNativeShell();
 
 // #root đã có sẵn HTML landing dựng lúc build (SEO); createRoot thay nó bằng bản tương tác.
 createRoot(document.getElementById('root')).render(

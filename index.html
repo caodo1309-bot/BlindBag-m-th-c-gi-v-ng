@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!--
   ===== CẤU HÌNH BẢN DEMO (sửa tại đây, không cần build lại) =====
   demoUrl    : '' (mặc định) = Demo App nằm ngay trong trang này, nút CTA chuyển góc nhìn tức thì, không tải lại.
@@ -24,11 +24,17 @@
   (function () {
     try {
       var h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-      var app = /^(app|app-merchant|app-orders|app-impact|cua-hang|mystore|khach-hang|kham-pha|don-cua-toi|tac-dong)$/.test(h);
+      var app = /^(app|app-merchant|app-orders|app-impact|app-wallet|cua-hang|mystore|khach-hang|kham-pha|don-cua-toi|tac-dong)$/.test(h);
       if (!h && /[?&]mode=(customer|merchant)/.test(location.search)) app = true;
       if (!h && !app) {
         var saved = JSON.parse(localStorage.getItem('blindbag_goldhour_v1') || 'null');
         app = !!(saved && saved.data && saved.data.ui && saved.data.ui.view === 'app');
+      }
+      // App Android/iOS (Capacitor tiêm window.Capacitor trước mọi script): luôn mở thẳng vào ứng dụng, không có landing.
+      var cap = window.Capacitor;
+      if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) {
+        app = true;
+        document.documentElement.classList.add('is-native');
       }
       if (app) document.documentElement.classList.add('boot-app');
     } catch (e) {}

@@ -4,7 +4,7 @@ import { formatVnd, fromMinutes, realNowSec, realTime, simTime, toMinutes } from
 import { isScore } from '../utils/rating.js';
 import { bagStatus } from '../utils/bagStatus.js';
 import {
-  CUSTOMER_WALLET, WALLET_LIMITS, creditTopup, escrowOrder, getAccount, payOrderWithWallet, refundOrderMoney,
+  CUSTOMER_WALLET, WALLET_LIMITS, cashoutCustomer, creditTopup, escrowOrder, getAccount, payOrderWithWallet, refundOrderMoney,
   requestPayout, reviewPayout, settleOrder, splitAmount,
 } from './walletLedger.js';
 
@@ -128,6 +128,11 @@ export function blindBagReducer(state, action) {
         text: `Ví BlindBag vừa được cộng ${formatVnd(action.amount)}. Số dư khả dụng: ${formatVnd(getAccount(s.wallet, CUSTOMER_WALLET).available)}.`,
         action: 'Dùng số dư để đặt giữ chỗ túi giờ vàng trong 1 chạm.',
       });
+      break;
+    }
+    case 'WALLET_CASHOUT': {
+      const r = cashoutCustomer(s, { amount: action.amount, key: action.key, bankLabel: action.bankLabel, at: stamp() });
+      if (!r.ok || r.replayed) return state;
       break;
     }
     case 'BANK_SAVE':

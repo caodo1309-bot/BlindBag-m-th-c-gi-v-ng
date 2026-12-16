@@ -3,7 +3,7 @@ import { Check, Copy, Info, Loader2, QrCode, X } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useWallet } from '../../hooks/useWallet.js';
 import { useModal } from '../../hooks/useModal.js';
-import { WALLET_LIMITS } from '../../store/walletLedger.js';
+import { WALLET_LIMITS, WALLET_SCOPE_NOTE } from '../../store/walletLedger.js';
 import { newIdempotencyKey } from '../../utils/walletErrors.js';
 import { formatVnd } from '../../utils/timeAndFormat.js';
 
@@ -109,6 +109,7 @@ export default function TopUpSheet({ suggested = 100000, onClose, onDone }) {
 
         <div className="sheet-safe-bottom grid gap-4 px-5 pt-4">
           <p className="text-muted">Số dư hiện tại: <b className="text-ink">{formatVnd(customer.available)}</b></p>
+          <p className="text-sm text-muted">{WALLET_SCOPE_NOTE}.</p>
 
           <fieldset>
             <legend className="mb-2 font-bold">Số tiền nạp</legend>

@@ -7,10 +7,13 @@
 import { createContext, createElement, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { blindBagReducer } from '../store/blindBagReducer.js';
 import { STORAGE_KEY, clearPersistedState, loadPersistedState, parseExternalValue, savePersistedState } from '../store/persistence.js';
-import { diffPatch, parseLocation } from '../utils/viewRoute.js';
+import { diffPatch, locationMatches, parseLocation, urlFor } from '../utils/viewRoute.js';
+import { isNative } from '../utils/platform.js';
 import ToastBanner from '../components/common/ToastBanner.jsx';
 import ConfirmDialog from '../components/common/ConfirmDialog.jsx';
 
+/** Đang chạy trong app Android/iOS (Capacitor): không có Trang giới thiệu. */
+const NATIVE = isNative();
 // Trung tâm thông báo chỉ tải khi mở lần đầu (chunk riêng, không nằm trong bundle trang đầu).
 const NotificationCenter = lazy(() => import('../components/common/NotificationCenter.jsx'));
 
@@ -35,8 +38,12 @@ function createActions(dispatch, uiRef) {
      * Hash URL, cuộn, focus và tiêu đề tab do useViewSync xử lý theo state.
      */
     navigate: (patch) => {
+      // App native (Android/iOS) không có Trang giới thiệu: mọi yêu cầu về landing → màn hình Khám phá.
+      if (NATIVE && patch.view === 'landing') patch = { view: 'app', mode: 'customer', tab: 'explore' };
       const diff = diffPatch(uiRef.current, patch);
       if (Object.keys(diff).length) setUi(diff);
+      // State không đổi (đang ở Khám phá) nhưng URL vẫn là #landing / #<mục landing> → sửa URL cho khớp.
+      else if (NATIVE && !locationMatches(uiRef.current)) window.history.replaceState(null, '', urlFor(uiRef.current));
     },
     toggleTimeLab: () => setUi({ timeLabOpen: !uiRef.current.timeLabOpen }),
 
@@ -68,6 +75,7 @@ function createActions(dispatch, uiRef) {
     walletTopup: (amount, ref) => dispatch({ type: 'WALLET_TOPUP', amount, ref }),
     saveBankAccount: (storeId, bank) => dispatch({ type: 'BANK_SAVE', storeId, bank }),
     requestPayout: (storeId, amount, key) => dispatch({ type: 'PAYOUT_REQUEST', storeId, amount, key }),
+    cashoutCustomerBalance: ({ amount, key, bankLabel }) => dispatch({ type: 'WALLET_CASHOUT', amount, key, bankLabel }),
     reviewPayout: (payoutId, { approve, note, bankRef }) => dispatch({ type: 'PAYOUT_REVIEW', payoutId, approve, note, bankRef }),
 
     // ---- thông báo ----
@@ -85,6 +93,8 @@ export function BlindBagProvider({ children }) {
     // Ưu tiên: URL (#app, #app-merchant, #landing…) > góc nhìn đã lưu trong localStorage > landing.
     const fromUrl = parseLocation();
     if (fromUrl) loaded.state = { ...loaded.state, ui: { ...loaded.state.ui, ...fromUrl.route } };
+    // App native: mở thẳng vào ứng dụng (Khám phá), không hiển thị landing (Apple Guideline 4.2).
+    if (NATIVE && loaded.state.ui.view !== 'app') loaded.state = { ...loaded.state, ui: { ...loaded.state.ui, view: 'app', mode: 'customer', tab: 'explore' } };
     return loaded;
   });
   const [state, dispatch] = useReducer(blindBagReducer, boot.state);
@@ -153,9 +163,22 @@ export function BlindBagProvider({ children }) {
   }, [announceKey, showToast]);
 
   const openCenter = useCallback(() => setCenterOpen(true), []);
+  /**
+   * Xóa tài khoản trên thiết bị (bản demo không có máy chủ): xóa mọi dữ liệu BlindBag trong localStorage
+   * rồi khởi tạo lại như người dùng mới. Bản thật gọi RPC delete_my_account trước (src/services/account.js).
+   */
+  const wipeLocalAccount = useCallback(() => {
+    clearPersistedState();
+    try {
+      Object.keys(window.localStorage).filter((k) => k.startsWith('blindbag_')).forEach((k) => window.localStorage.removeItem(k));
+      Object.keys(window.sessionStorage).filter((k) => k.startsWith('blindbag_')).forEach((k) => window.sessionStorage.removeItem(k));
+    } catch { /* bộ nhớ bị chặn */ }
+    dispatch({ type: 'RESET' });
+  }, []);
+
   const value = useMemo(
-    () => ({ state, actions, getState, toast: showToast, confirm: setDialog, resetAll, storage, openCenter }),
-    [state, actions, getState, showToast, resetAll, storage, openCenter],
+    () => ({ state, actions, getState, toast: showToast, confirm: setDialog, resetAll, wipeLocalAccount, storage, openCenter }),
+    [state, actions, getState, showToast, resetAll, wipeLocalAccount, storage, openCenter],
   );
 
   return createElement(

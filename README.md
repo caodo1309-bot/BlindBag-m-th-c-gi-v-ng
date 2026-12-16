@@ -64,3 +64,15 @@ Các tối ưu hiệu năng đang áp dụng:
 
 Trước khi lên tên miền thật: thay `https://blindbag.example/` trong `index.html` (canonical, Open Graph,
 JSON-LD), `public/robots.txt`, `public/sitemap.xml`, `SITE_URL` trong `scripts/prerender.mjs`, và `blindbag.vn` trong file Nginx.
+
+## Ứng dụng Android / iOS (Capacitor)
+
+Đóng gói thành app `.aab` / `.ipa`: xem **deploy/MOBILE-APP.md**. Tóm tắt:
+
+```bash
+npm run build && npx cap add android && npx cap sync && node scripts/cap-native-setup.mjs
+```
+
+Trong app native: bỏ qua landing, GPS qua `@capacitor/geolocation`, thông báo đẩy nhắc 15 phút trước giờ hết nhận túi,
+Cài đặt tài khoản & Bảo mật có **Xóa vĩnh viễn tài khoản** (`supabase/account_deletion_rpc.sql`).
+

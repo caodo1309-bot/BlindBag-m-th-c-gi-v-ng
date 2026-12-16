@@ -2,6 +2,7 @@ import { HardDrive, HardDriveDownload, TriangleAlert } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { STORAGE_KEY } from '../../store/persistence.js';
 import Container from './Container.jsx';
+import LegalLinks from './LegalLinks.jsx';
 
 function StorageStatus() {
   const { storage } = useBlindBagStore();
@@ -25,10 +26,11 @@ function StorageStatus() {
 export default function Footer() {
   const { actions } = useBlindBagStore();
   return (
-    <Container as="footer" className="border-t border-line bg-surface py-6 pb-28 md:pb-6" innerClassName="grid gap-2 text-sm text-muted">
+    <Container as="footer" className="footer-safe border-t border-line bg-surface pt-6" innerClassName="grid gap-2 text-sm text-muted">
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-ink">BlindBag – Ẩm thực giờ vàng · bản demo</span>
         <a
+          data-web-only
           href="#landing"
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -43,6 +45,7 @@ export default function Footer() {
       <p className="max-w-[75ch]">
         Ghi chú: toàn bộ cửa hàng, giá cả, khung giờ nhận, giờ mô phỏng, thanh toán, hoàn tiền, cảnh báo, thông báo, đánh giá, điểm số và chỉ số tác động trong bản dựng này đều là dữ liệu mẫu / giả lập, được mô phỏng hoàn toàn phía client (trong trình duyệt) để kiểm thử giao diện. Không có giao dịch, hoàn tiền hay kết nối ví/ngân hàng thật nào.
       </p>
+      <LegalLinks />
       <StorageStatus />
     </Container>
   );

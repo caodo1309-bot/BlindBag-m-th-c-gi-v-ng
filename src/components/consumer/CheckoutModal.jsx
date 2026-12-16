@@ -3,7 +3,7 @@ import { AlertTriangle, Clock, Info, Loader2, Lock, MapPin, QrCode, Smartphone, 
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useWallet } from '../../hooks/useWallet.js';
 import { CHECKOUT_PAYMENTS, REVIEW_CRITERIA, STORES } from '../../data/mockData.js';
-import { WALLET_LIMITS } from '../../store/walletLedger.js';
+import { WALLET_LIMITS, WALLET_SCOPE_NOTE } from '../../store/walletLedger.js';
 import { newIdempotencyKey } from '../../utils/walletErrors.js';
 import { formatDistance, formatNumber, formatVnd, haversineKm } from '../../utils/timeAndFormat.js';
 import { useUserLocation } from '../../hooks/useUserLocation.js';
@@ -168,6 +168,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
                     </button>
                   </div>
                 )}
+                {payment === 'wallet' && <p className="mt-2 text-sm text-muted" data-testid="checkout-wallet-scope">{WALLET_SCOPE_NOTE}.</p>}
                 <p className="mt-2 text-sm text-muted">Không nhận tiền mặt khi lấy túi để tránh giữ chỗ ảo. Nếu quán báo hết suất, bạn được hoàn 100% về Ví BlindBag ngay lập tức.</p>
               </fieldset>
 

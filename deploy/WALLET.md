@@ -85,7 +85,7 @@ createdb wallet_test
 ```
 
 ```bash
-psql -d wallet_test -v ON_ERROR_STOP=1 -f supabase/tests/00_local_supabase_stub.sql -f supabase/wallet_schema.sql -f supabase/tests/wallet_test.sql
+psql -d wallet_test -v ON_ERROR_STOP=1 -f supabase/tests/00_local_supabase_stub.sql -f supabase/wallet_schema.sql -f supabase/account_deletion_rpc.sql -f supabase/tests/wallet_test.sql -f supabase/tests/account_test.sql
 ```
 
 `00_local_supabase_stub.sql` chỉ giả lập role và `auth.uid()` của Supabase để chạy trên PostgreSQL thường. Không chạy file này trên Supabase thật.

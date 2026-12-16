@@ -51,6 +51,8 @@ create table if not exists public.profiles (
 );
 alter table public.profiles add column if not exists role text not null default 'customer';
 alter table public.profiles add column if not exists wallet_code text;
+-- Tài khoản đã xóa (supabase/account_deletion_rpc.sql): hồ sơ được ẩn danh, giữ id để chứng từ còn đối soát được.
+alter table public.profiles add column if not exists deleted_at timestamptz;
 do $$ begin
   alter table public.profiles add constraint profiles_role_chk check (role in ('customer', 'merchant', 'admin'));
 exception when duplicate_object then null; end $$;
@@ -276,8 +278,10 @@ create trigger wallets_no_delete before delete or truncate on public.wallets
 create or replace function public._profiles_guard() returns trigger
 language plpgsql as $$
 begin
-  if (new.role is distinct from old.role or new.wallet_code is distinct from old.wallet_code)
-     and coalesce(auth.role(), '') in ('authenticated', 'anon') then
+  if (new.role is distinct from old.role or new.wallet_code is distinct from old.wallet_code
+      or new.deleted_at is distinct from old.deleted_at)
+     and coalesce(auth.role(), '') in ('authenticated', 'anon')
+     and coalesce(current_setting('blindbag.account_delete', true), '') <> 'on' then  -- chỉ delete_my_account bật cờ này
     raise exception using message = 'PROFILE_PRIVILEGED_COLUMN', errcode = 'P0001';
   end if;
   return new;
@@ -359,11 +363,15 @@ language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin')
 $$;
 
+-- JWT còn hạn sau khi tài khoản bị xóa (tối đa ~1 giờ) cũng không gọi được RPC nào nữa.
 create or replace function public._require_uid() returns uuid
-language plpgsql stable as $$
+language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v uuid := auth.uid();
 begin
   if v is null then perform public._raise('NOT_AUTHENTICATED'); end if;
+  if exists (select 1 from public.profiles where id = v and deleted_at is not null) then
+    perform public._raise('ACCOUNT_DELETED');
+  end if;
   return v;
 end $$;
 

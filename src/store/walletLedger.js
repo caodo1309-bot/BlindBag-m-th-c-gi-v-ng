@@ -14,6 +14,13 @@ export const PLATFORM_WALLET = 'platform';
 export const storeWalletId = (storeId) => `store:${storeId}`;
 
 /** Khớp hàm wallet_settings() trong SQL. */
+/**
+ * Mô tả phạm vi số dư — dùng NGUYÊN VĂN ở mọi nơi nói về số dư (ví, đặt túi, nạp tiền).
+ * Số dư là tiền thật (VNĐ) chỉ dùng trả cho hàng hóa vật lý (túi thực phẩm nhận tại quầy),
+ * không phải tiền ảo / vật phẩm số → nằm ngoài phạm vi In-App Purchase (App Store 3.1.3(e), Google Play Payments).
+ */
+export const WALLET_SCOPE_NOTE = 'Số dư thanh toán & hoàn tiền dùng riêng cho việc đặt giữ chỗ thực phẩm vật lý tại các cửa hàng đối tác của BlindBag';
+
 export const WALLET_LIMITS = {
   minTopup: 10000,
   maxTopup: 10000000,
@@ -49,6 +56,7 @@ export const TXN_LABEL = {
   commission_reversal: 'Hủy phí nền tảng',
   payout_request: 'Lệnh rút tiền',
   payout_reversal: 'Hoàn lệnh rút bị từ chối',
+  customer_cashout: 'Hoàn số dư về ngân hàng',
 };
 
 /** Phí nền tảng (half-up đến đồng) và phần quán thực nhận. `rate` là phần trăm (15 = 15%). */
@@ -169,6 +177,15 @@ export function creditTopup(s, { amount, ref, at }) {
   const err = checkTopupAmount(amount);
   if (err) return fail(err);
   return post(s.wallet, { ...at, walletId: CUSTOMER_WALLET, type: 'topup', dAvail: amount, key: `bank:payos:${ref}`, note: `Nạp qua VietQR · ${ref}` });
+}
+
+/**
+ * Khách yêu cầu hoàn toàn bộ số dư chưa dùng về tài khoản ngân hàng (vd. trước khi xóa tài khoản).
+ * Trừ available ngay, idempotent theo key; bộ phận hỗ trợ chuyển khoản thủ công (bản demo: giả lập).
+ */
+export function cashoutCustomer(s, { amount, key, bankLabel, at }) {
+  if (!Number.isInteger(amount) || amount <= 0) return fail('INVALID_AMOUNT');
+  return post(s.wallet, { ...at, walletId: CUSTOMER_WALLET, type: 'customer_cashout', dAvail: -amount, key, note: `Hoàn số dư về ${bankLabel || 'tài khoản ngân hàng của bạn'}` });
 }
 
 /** request_merchant_payout: trừ ngay available, tạo lệnh chờ duyệt. */

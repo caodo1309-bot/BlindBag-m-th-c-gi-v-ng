@@ -1,10 +1,14 @@
-import { ArrowLeft, Clock, RotateCcw, Store, User } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { ArrowLeft, Clock, RotateCcw, Store, User, UserCog } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useNow } from '../../hooks/useClock.js';
 import { formatClock } from '../../utils/timeAndFormat.js';
 import NotificationBell from './NotificationBell.jsx';
 import Container from './Container.jsx';
 import Logo from './Logo.jsx';
+
+// Chỉ tải khi mở lần đầu (chunk riêng).
+const AccountSettingsModal = lazy(() => import('./AccountSettingsModal.jsx'));
 
 function ModeSwitch() {
   const { state, actions } = useBlindBagStore();
@@ -40,6 +44,7 @@ export default function Navbar() {
   const now = useNow();
   const sim = state.time.mode === 'sim';
   const labOpen = !!state.ui.timeLabOpen;
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const askReset = () =>
     confirm({
@@ -52,9 +57,10 @@ export default function Navbar() {
     });
 
   return (
-    <Container as="header" className="sticky top-0 z-40 bg-brand-deep py-2.5 text-white" innerClassName="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <Container as="header" className="header-safe-top no-select sticky top-0 z-40 bg-brand-deep pb-2.5 text-white" innerClassName="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="mr-auto flex min-w-0 items-center gap-2 sm:gap-2.5">
         <a
+          data-web-only
           href="#landing"
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey) return; // mở tab mới vẫn được
@@ -77,6 +83,10 @@ export default function Navbar() {
         </span>
       </div>
       {state.ui.mode === 'customer' && <div className="md:order-last"><NotificationBell /></div>}
+      <button type="button" onClick={() => setAccountOpen(true)} className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-xl border border-white/30 px-2.5 text-sm font-semibold hover:bg-white/10 md:order-last" aria-label="Cài đặt tài khoản & Bảo mật" title="Cài đặt tài khoản & Bảo mật">
+        <UserCog size={18} aria-hidden="true" />
+        <span className="hidden 2xl:inline">Tài khoản</span>
+      </button>
       <button type="button" onClick={askReset} className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/30 px-3 text-sm font-semibold hover:bg-white/10 md:order-last" aria-label="Đặt lại dữ liệu mẫu" title="Đặt lại dữ liệu mẫu">
         <RotateCcw size={18} aria-hidden="true" />
         <span className="hidden 2xl:inline">Đặt lại dữ liệu mẫu</span>
@@ -99,6 +109,11 @@ export default function Navbar() {
           <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full min-[400px]:hidden ${sim ? 'bg-gold' : 'bg-emerald-400'}`} />
         </button>
       </div>
+      {accountOpen && (
+        <Suspense fallback={null}>
+          <AccountSettingsModal onClose={() => setAccountOpen(false)} />
+        </Suspense>
+      )}
     </Container>
   );
 }

@@ -26,6 +26,13 @@
 @layer base {
   * { min-width: 0; }
   body { @apply bg-bg text-ink font-sans antialiased; overflow-x: clip; }
+  /* Ô nhập ≥ 16px trên điện thoại: iOS Safari / WKWebView không tự phóng to trang khi focus. */
+  input:not([type='range']):not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em); }
+  /* Chạm nhanh không có nền xám nháy của WebView; giữ cuộn quán tính mượt. */
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  /* Trong app native: tắt bôi đen chữ ngẫu nhiên cho toàn giao diện, vẫn cho chọn trong ô nhập / mã có thể chép. */
+  .is-native body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior-y: none; }
+  .is-native input, .is-native textarea, .is-native [data-selectable], .is-native code { -webkit-user-select: text; user-select: text; }
   :focus-visible { outline: 3px solid #F59E0B; outline-offset: 2px; }
 }
 
@@ -35,6 +42,17 @@
      nên chừa khoảng trống đủ lớn để luôn cuộn được nút cuối cùng lên trên thanh đó. */
   .sheet-safe-bottom { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
   @media (min-width: 768px) { .sheet-safe-bottom { padding-bottom: 2rem; } }
+
+  /* ---- Vùng an toàn (tai thỏ / Dynamic Island / thanh Home) — cần viewport-fit=cover trong index.html ---- */
+  /* Header dính đỉnh: nền xanh kéo lên dưới thanh trạng thái, nội dung nằm dưới tai thỏ. */
+  .header-safe-top { padding-top: calc(0.625rem + env(safe-area-inset-top, 0px)); }
+  /* Thanh tab dưới đáy (mobile): nút không nằm dưới thanh Home của iPhone / thanh cử chỉ Android. */
+  .tabbar-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  @media (min-width: 768px) { .tabbar-safe { padding-bottom: 0; } }
+  .footer-safe { padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)); }
+  @media (min-width: 768px) { .footer-safe { padding-bottom: 1.5rem; } }
+  /* Nút điều hướng: chạm giữ không bôi đen chữ / không hiện menu chép (giống app native). */
+  .no-select, .no-select button, .no-select a { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
   .band { padding-left: max(5vw, 16px); padding-right: max(5vw, 16px); }
   .container-app { @apply mx-auto w-full max-w-[1240px]; }
@@ -85,5 +103,7 @@
 @media (prefers-reduced-motion: reduce) { .view-enter { animation: none; } }
 /* Lúc tải trang: đã biết sẽ mở Demo (hash #app… hoặc localStorage) thì ẩn bản landing dựng sẵn để không nháy */
 .boot-app [data-prerender] { display: none; }
+/* App native không có landing: các lối quay về Trang giới thiệu bị ẩn. */
+.is-native [data-web-only] { display: none !important; }
 /* Thanh chạy của khung chờ khi tải chunk Demo */
 @keyframes demo-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

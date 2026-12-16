@@ -41,7 +41,7 @@ export default function ConsumerApp() {
   return (
     <>
       {/* Mobile: thanh tab dưới đáy như app. Desktop: dải tab dưới header. */}
-      <nav aria-label="Phân hệ khách hàng" className="band fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface md:static md:border-0 md:bg-brand">
+      <nav aria-label="Phân hệ khách hàng" className="band tabbar-safe no-select fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface md:static md:border-0 md:bg-brand">
         <div className="container-app flex md:gap-1">
           {TABS.map(({ id, label, Icon }) => {
             const active = tab === id;
@@ -81,6 +81,8 @@ export default function ConsumerApp() {
             setOpenBagId(null);
             setFlashOrderId(orderId);
             goTo('orders');
+            // App native: sau đơn đầu tiên mới hỏi quyền thông báo (nhắc 15 phút trước giờ hết nhận túi).
+            import('../../services/pushNotifications.js').then((m) => m.enablePushReminders()).catch(() => {});
           }}
         />
       )}

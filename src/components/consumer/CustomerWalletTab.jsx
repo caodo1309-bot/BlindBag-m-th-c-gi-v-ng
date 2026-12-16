@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, PlusCircle, ShieldCheck, ShoppingBag, Undo2, Wallet, Zap } from 'lucide-react';
 import { useWallet } from '../../hooks/useWallet.js';
-import { TXN_LABEL } from '../../store/walletLedger.js';
+import { TXN_LABEL, WALLET_SCOPE_NOTE } from '../../store/walletLedger.js';
 import { formatVnd } from '../../utils/timeAndFormat.js';
 import Container from '../common/Container.jsx';
 import TopUpSheet from './TopUpSheet.jsx';
@@ -38,7 +38,7 @@ export default function CustomerWalletTab() {
   return (
     <Container className="py-6 md:py-8" innerClassName="max-w-[820px]">
       <h1 className="text-[clamp(28px,4vw,40px)] font-extrabold leading-tight">Ví BlindBag</h1>
-      <p className="text-muted">Số dư thanh toán & hoàn tiền nội bộ</p>
+      <p className="text-muted" data-testid="wallet-scope">{WALLET_SCOPE_NOTE}.</p>
 
       <section aria-labelledby="wallet-balance" className="mt-4 overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-card md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -52,10 +52,11 @@ export default function CustomerWalletTab() {
           </button>
         </div>
         <ul className="mt-4 grid gap-2 text-sm text-white/90 sm:grid-cols-3">
-          <li className="flex gap-2"><Zap size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />Đặt giữ chỗ túi giờ vàng trong 1 chạm</li>
+          <li className="flex gap-2"><Zap size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />Trả tiền giữ chỗ túi thực phẩm tại quán đối tác trong 1 chạm</li>
           <li className="flex gap-2"><Undo2 size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />Quán hết suất → hoàn 100% về ví ngay lập tức</li>
           <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />Mọi biến động đều ghi sổ, không thể sửa xóa</li>
         </ul>
+        <p className="mt-3 border-t border-white/20 pt-3 text-[13px] text-white/85">Số dư là tiền Việt Nam đồng bạn đã nạp hoặc được hoàn, không phải tiền ảo hay vật phẩm số; không dùng để mua nội dung, tính năng trong ứng dụng.</p>
       </section>
 
       <dl className="mt-4 grid grid-cols-3 gap-2">
