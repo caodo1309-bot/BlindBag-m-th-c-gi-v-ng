@@ -13,7 +13,7 @@ export default function BagCard({ bag, store, status, distanceKm, onOpen }) {
   const rating = selectStoreRating(state, bag.storeId);
   const low = isLowStock(bag, status);
   const available = status === 'available';
-  const dimmed = status === 'sold_out' || status === 'closed';
+  const dimmed = status === 'sold_out' || status === 'closed' || status === 'ended';
 
   const toggleNotify = () => {
     actions.toggleNotify(bag.id);
@@ -61,9 +61,9 @@ export default function BagCard({ bag, store, status, distanceKm, onOpen }) {
           ) : (
             <>
               <button type="button" className="btn bg-surface2 text-muted" disabled>
-                {status === 'upcoming' ? `Mở bán lúc ${bag.openAt}` : status === 'closed' ? 'Quán nghỉ bán hôm nay' : 'Đã hết túi'}
+                {status === 'upcoming' ? `Mở bán lúc ${bag.openAt}` : status === 'closed' ? 'Quán nghỉ bán hôm nay' : status === 'ended' ? `Đã qua giờ nhận (${bag.pickupTo})` : 'Đã hết túi'}
               </button>
-              {status !== 'closed' && (
+              {status !== 'closed' && status !== 'ended' && (
                 <button type="button" aria-pressed={bag.notify} onClick={toggleNotify} className={`btn-ghost btn-sm ${bag.notify ? 'border-brand-text bg-brand-soft text-brand-text' : ''}`}>
                   {bag.notify ? <BellRing size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}
                   {bag.notify ? 'Đã bật nhắc' : status === 'upcoming' ? 'Nhắc khi mở bán' : 'Nhắc khi có lại'}

@@ -6,13 +6,14 @@
 //   #app                → Demo · Khách hàng · Khám phá
 //   #app-orders         → Demo · Khách hàng · Đơn của tôi
 //   #app-impact         → Demo · Khách hàng · Tác động của tôi
+//   #app-wallet         → Demo · Khách hàng · Ví BlindBag
 //   #app-merchant       → Demo · Cửa hàng (MyStore)
 //
 // Link cũ vẫn chạy: #cua-hang, #mystore, #kham-pha, #khach-hang, #don-cua-toi, #tac-dong,
 // và dạng query ?mode=customer|merchant&tab=explore|orders|impact (app.html cũ chuyển hướng về đây).
 
 export const VIEWS = ['landing', 'app'];
-const TABS = ['explore', 'orders', 'impact'];
+const TABS = ['explore', 'orders', 'wallet', 'impact'];
 
 /** id các mục trên landing: hash trùng một trong các id này vẫn là góc nhìn landing. */
 export const LANDING_SECTIONS = ['danh-muc', 'ten-goi', 'cach-hoat-dong', 'tui-dang-ban', 'nguoi-san-tui', 'danh-cho-cua-hang', 'dang-ky-cua-hang', 'cau-hoi'];
@@ -22,6 +23,7 @@ const HASH_ROUTES = {
   app: { view: 'app', mode: 'customer', tab: 'explore' },
   'app-orders': { view: 'app', mode: 'customer', tab: 'orders' },
   'app-impact': { view: 'app', mode: 'customer', tab: 'impact' },
+  'app-wallet': { view: 'app', mode: 'customer', tab: 'wallet' },
   'app-merchant': { view: 'app', mode: 'merchant' },
   // tương thích link của bản trước
   'cua-hang': { view: 'app', mode: 'merchant' },
@@ -60,7 +62,7 @@ export function parseLocation(loc = window.location) {
 export function hashFor(ui) {
   if (ui.view !== 'app') return '#landing';
   if (ui.mode === 'merchant') return '#app-merchant';
-  return ui.tab === 'orders' ? '#app-orders' : ui.tab === 'impact' ? '#app-impact' : '#app';
+  return { orders: '#app-orders', impact: '#app-impact', wallet: '#app-wallet' }[ui.tab] ?? '#app';
 }
 
 /** URL hiện tại có đang khớp state không (hash một mục landing cũng tính là khớp landing). */

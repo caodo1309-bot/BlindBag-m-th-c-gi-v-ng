@@ -1,7 +1,10 @@
-import { useState } from 'react';
-import { AlertTriangle, Clock, CreditCard, Info, Lock, MapPin, QrCode, Smartphone, Wallet, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AlertTriangle, Clock, Info, Loader2, Lock, MapPin, QrCode, Wallet, X, Zap } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
-import { PAYMENTS, REVIEW_CRITERIA, STORES } from '../../data/mockData.js';
+import { useWallet } from '../../hooks/useWallet.js';
+import { CHECKOUT_PAYMENTS, REVIEW_CRITERIA, STORES } from '../../data/mockData.js';
+import { WALLET_LIMITS } from '../../store/walletLedger.js';
+import { newIdempotencyKey } from '../../utils/walletErrors.js';
 import { formatDistance, formatNumber, formatVnd, haversineKm } from '../../utils/timeAndFormat.js';
 import { useUserLocation } from '../../hooks/useUserLocation.js';
 import { bagStatus, statusText } from '../../utils/bagStatus.js';
@@ -11,26 +14,48 @@ import { useModal } from '../../hooks/useModal.js';
 import BagArt from '../common/BagArt.jsx';
 import Stepper from '../common/Stepper.jsx';
 import DirectionsLink from './DirectionsLink.jsx';
+import TopUpSheet from './TopUpSheet.jsx';
 
-const PAY_ICON = { momo: Wallet, zalopay: Smartphone, vietqr: QrCode, card: CreditCard };
+const PAY_ICON = { wallet: Wallet, vietqr: QrCode };
+/** Gợi ý số tiền nạp nhanh: phần còn thiếu, làm tròn lên bội số 10.000đ. */
+const topUpFor = (shortfall) => Math.max(WALLET_LIMITS.minTopup, Math.ceil(shortfall / 10000) * 10000);
 
 export default function CheckoutModal({ bagId, onClose, onBooked }) {
-  const { state, actions, toast } = useBlindBagStore();
+  const { state, toast } = useBlindBagStore();
+  const { customer, bookBag, busy } = useWallet();
   const bag = findBag(state, bagId);
   const store = STORES[bag.storeId];
   const status = bagStatus(bag, state);
   const rating = selectStoreRating(state, bag.storeId);
   const location = useUserLocation();
   const [qty, setQty] = useState(1);
-  const [payment, setPayment] = useState('momo');
+  // Mặc định trả bằng Ví nếu đủ tiền cho 1 túi; không thì gợi ý chuyển khoản VietQR.
+  const [payment, setPayment] = useState(() => (customer.available >= bag.price ? 'wallet' : 'vietqr'));
+  const [error, setError] = useState(null);
+  const [topUp, setTopUp] = useState(null); // số tiền gợi ý khi mở khung nạp nhanh
+  // Một khóa idempotency cho cả lần đặt này: bấm 2 lần hay bấm lại sau lỗi mạng cũng chỉ tạo 1 đơn, trừ tiền 1 lần.
+  const idemKey = useRef(newIdempotencyKey('DAT'));
   const closeRef = useModal(onClose);
   const safeQty = Math.max(1, Math.min(qty, bag.qty));
+  const total = bag.price * safeQty;
+  const shortfall = Math.max(0, total - customer.available);
+  const blocked = payment === 'wallet' && shortfall > 0;
+  const paying = busy === 'book';
 
-  const pay = () => {
-    const orderId = `BB-${state.orderSeq + 1}`;
-    actions.placeOrder({ bagId: bag.id, qty: safeQty, payment, orderId });
-    toast(`Đã thanh toán ${formatVnd(bag.price * safeQty)} (giả lập). Mã đơn ${orderId}.`);
-    onBooked(orderId);
+  const pay = async () => {
+    if (paying || blocked) return;
+    setError(null);
+    try {
+      const r = await bookBag({ bagId: bag.id, qty: safeQty, payment, idemKey: idemKey.current });
+      toast(r.replayed
+        ? `Đơn ${r.orderId} đã được tạo trước đó — không trừ tiền lần 2.`
+        : payment === 'wallet'
+          ? `Đã trừ ${formatVnd(total)} từ Ví BlindBag. Mã đơn ${r.orderId}.`
+          : `Đã nhận chuyển khoản VietQR ${formatVnd(total)} (giả lập). Mã đơn ${r.orderId}.`);
+      onBooked(r.orderId);
+    } catch (e) {
+      setError(e);
+    }
   };
 
   return (
@@ -107,28 +132,59 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
               </div>
 
               <fieldset>
-                <legend className="mb-2 font-bold">Thanh toán trước (giả lập)</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {PAYMENTS.map((p) => {
+                <legend className="mb-2 font-bold">Phương thức thanh toán</legend>
+                <div className="grid gap-2">
+                  {CHECKOUT_PAYMENTS.map((p) => {
                     const Icon = PAY_ICON[p.id];
                     const on = payment === p.id;
                     return (
-                      <label key={p.id} className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-xl border px-3 font-medium ${on ? 'border-brand-text bg-brand-soft' : 'border-line'}`}>
-                        <input type="radio" name="payment" value={p.id} checked={on} onChange={() => setPayment(p.id)} className="h-5 w-5 shrink-0 accent-[#0F766E]" />
-                        <Icon size={18} className="shrink-0 text-brand-text" aria-hidden="true" />
-                        {p.label}
+                      <label key={p.id} className={`flex min-h-[56px] cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 ${on ? 'border-brand-text bg-brand-soft' : 'border-line'}`}>
+                        <input type="radio" name="payment" value={p.id} checked={on} onChange={() => { setPayment(p.id); setError(null); }} className="h-5 w-5 shrink-0 accent-[#0F766E]" />
+                        <Icon size={20} className="shrink-0 text-brand-text" aria-hidden="true" />
+                        <span className="flex-1">
+                          <span className="block font-semibold">{p.label}</span>
+                          <span className="block text-sm text-muted">
+                            {p.id === 'wallet'
+                              ? <>Số dư: <b className={shortfall > 0 ? 'text-danger-text' : 'text-ink'}>{formatVnd(customer.available)}</b> · trừ ngay, 1 chạm</>
+                              : 'Quét mã VietQR bằng app ngân hàng, tự xác nhận khi nhận tiền'}
+                          </span>
+                        </span>
+                        {p.id === 'wallet' && <Zap size={18} className="shrink-0 text-gold" aria-hidden="true" />}
                       </label>
                     );
                   })}
                 </div>
-                <p className="mt-2 text-sm text-muted">Không nhận tiền mặt khi lấy túi để tránh giữ chỗ ảo. Nếu quán báo hết hàng, bạn được hoàn tiền tự động.</p>
+
+                {payment === 'wallet' && shortfall > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-danger-text">
+                    <span className="font-semibold">Số dư không đủ · còn thiếu {formatVnd(shortfall)}</span>
+                    <button type="button" className="btn-primary btn-sm" onClick={() => setTopUp(topUpFor(shortfall))}>
+                      <QrCode size={16} aria-hidden="true" />Nạp nhanh qua VietQR
+                    </button>
+                  </div>
+                )}
+                <p className="mt-2 text-sm text-muted">Không nhận tiền mặt khi lấy túi để tránh giữ chỗ ảo. Nếu quán báo hết suất, bạn được hoàn 100% về Ví BlindBag ngay lập tức.</p>
               </fieldset>
 
               <div className="flex justify-between text-lg font-bold">
                 <span>Tổng thanh toán</span>
-                <span className="tabular-nums">{formatVnd(bag.price * safeQty)}</span>
+                <span className="tabular-nums">{formatVnd(total)}</span>
               </div>
-              <button type="button" className="btn-primary" onClick={pay}>Thanh toán giữ chỗ · {formatVnd(bag.price * safeQty)}</button>
+
+              {error && (
+                <div role="alert" className="grid gap-2 rounded-xl bg-danger-soft px-4 py-3 text-danger-text">
+                  <p className="font-semibold">{error.message}</p>
+                  {error.code === 'INSUFFICIENT_FUNDS' && (
+                    <button type="button" className="btn-secondary btn-sm w-fit" onClick={() => setTopUp(topUpFor(error.detail?.shortfall ?? shortfall))}>Nạp nhanh qua VietQR</button>
+                  )}
+                </div>
+              )}
+
+              <button type="button" className="btn-primary" onClick={pay} disabled={paying || blocked} aria-busy={paying}>
+                {paying
+                  ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" />Đang xử lý thanh toán…</>
+                  : `Thanh toán giữ chỗ ${payment === 'wallet' ? 'bằng Ví' : 'qua VietQR'} · ${formatVnd(total)}`}
+              </button>
             </>
           ) : (
             <p className="flex items-center gap-2 rounded-xl bg-surface2 p-4 font-semibold">
@@ -136,10 +192,12 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
               {status === 'upcoming' && `Mở bán lúc ${bag.openAt}. Chưa thể thanh toán trước giờ mở bán.`}
               {status === 'sold_out' && 'Đã hết túi hôm nay. Bật “Nhắc khi có lại” ở thẻ túi để được báo.'}
               {status === 'closed' && 'Quán nghỉ bán hôm nay theo lịch.'}
+              {status === 'ended' && `Đã qua khung nhận ${bag.pickupFrom} – ${bag.pickupTo} hôm nay nên không thể đặt thêm.`}
             </p>
           )}
         </div>
       </section>
+      {topUp && <TopUpSheet suggested={topUp} onClose={() => setTopUp(null)} onDone={() => { setPayment('wallet'); setError(null); }} />}
     </div>
   );
 }

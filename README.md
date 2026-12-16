@@ -24,11 +24,17 @@ Yêu cầu Node.js ≥ 18.18.
 | URL hash | Màn hình |
 |---|---|
 | `#landing`, `#cau-hoi`, `#tui-dang-ban`… | Trang giới thiệu |
-| `#app` · `#app-orders` · `#app-impact` | Demo · Khách hàng (Khám phá / Đơn của tôi / Tác động) |
+| `#app` · `#app-orders` · `#app-wallet` · `#app-impact` | Demo · Khách hàng (Khám phá / Đơn của tôi / Ví / Tác động) |
 | `#app-merchant` | Demo · Cửa hàng (MyStore) |
 
 State (`state.ui.view`, `mode`, `tab`) là nguồn sự thật; hash chỉ phản chiếu state (`src/hooks/useViewSync.js`).
 Dữ liệu lưu trong `localStorage["blindbag_goldhour_v1"]` (`src/store/persistence.js`).
+
+## Ví BlindBag (In-App Wallet)
+
+Ví khách hàng (nạp qua VietQR/PayOS, đặt túi 1 chạm, hoàn 100% tức thì khi quán hết suất) và ví cửa hàng (doanh thu tạm giữ tới khi giao túi, rút tiền về ngân hàng có Admin duyệt).
+- Backend Supabase: `supabase/wallet_schema.sql` (bảng, RLS, RPC sổ cái) + `supabase/functions/payos-webhook`.
+- Bản demo chạy trên sổ cái cục bộ cùng quy tắc. Xem **[`deploy/WALLET.md`](deploy/WALLET.md)**.
 
 ## Deploy & hiệu năng
 

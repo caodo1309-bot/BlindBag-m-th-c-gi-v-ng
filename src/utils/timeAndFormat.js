@@ -6,8 +6,8 @@ import { CO2_PER_BAG_KG, PICKUP_WINDOWS } from '../data/mockData.js';
 /* Định dạng                                                           */
 /* ------------------------------------------------------------------ */
 
-/** 49000 → "49.000₫" */
-export const formatVnd = (n) => `${Math.round(n).toLocaleString('vi-VN')}₫`;
+/** 49000 → "49.000đ" */
+export const formatVnd = (n) => `${Math.round(n).toLocaleString('vi-VN')}đ`; // 45000 → "45.000đ"
 /** 1.25 → "1,3" (dấu phẩy thập phân kiểu Việt Nam) */
 export const formatNumber = (n, digits = 1) => n.toLocaleString('vi-VN', { maximumFractionDigits: digits });
 

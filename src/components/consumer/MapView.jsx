@@ -24,7 +24,8 @@ function pinInfo(items) {
   const upcoming = items.filter((i) => i.status === 'upcoming').sort((a, b) => a.bag.openAt.localeCompare(b.bag.openAt))[0];
   if (upcoming) return { tone: 'upcoming', text: `Mở ${upcoming.bag.openAt}`, long: `mở bán lúc ${upcoming.bag.openAt}` };
   const closed = items.every((i) => i.status === 'closed');
-  return { tone: 'off', text: closed ? 'Nghỉ' : 'Hết túi', long: closed ? 'nghỉ bán hôm nay' : 'đã hết túi' };
+  const ended = items.every((i) => i.status === 'ended');
+  return { tone: 'off', text: closed ? 'Nghỉ' : ended ? 'Hết giờ' : 'Hết túi', long: closed ? 'nghỉ bán hôm nay' : ended ? 'đã qua giờ nhận hôm nay' : 'đã hết túi' };
 }
 
 function groupByStore(items) {

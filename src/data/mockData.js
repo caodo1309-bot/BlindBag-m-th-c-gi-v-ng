@@ -1,4 +1,5 @@
 import { simTime } from '../utils/timeAndFormat.js';
+import { buildWalletForOrders } from '../store/walletLedger.js';
 
 // Dữ liệu mẫu phục vụ kiểm thử giao diện: tên quán, địa chỉ, giá và đơn hàng đều là giả lập.
 
@@ -31,7 +32,12 @@ export const PAYMENTS = [
   { id: 'vietqr', label: 'VietQR' },
   { id: 'card', label: 'Thẻ ngân hàng' },
 ];
-export const PAYMENT_LABEL = Object.fromEntries(PAYMENTS.map((p) => [p.id, p.label]));
+/** Phương thức thanh toán khi đặt túi (các phương thức cũ ở trên chỉ còn dùng để hiển thị đơn cũ). */
+export const CHECKOUT_PAYMENTS = [
+  { id: 'wallet', label: 'Số dư Ví BlindBag' },
+  { id: 'vietqr', label: 'Chuyển khoản trực tiếp VietQR' },
+];
+export const PAYMENT_LABEL = { ...Object.fromEntries(PAYMENTS.map((p) => [p.id, p.label])), wallet: 'Ví BlindBag' };
 
 export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 export const WEEKDAY_FULL = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
@@ -135,10 +141,10 @@ const REVIEWS = {
 export const ORDER_STATUS_LABEL = { pending: 'Đang chờ nhận', done: 'Đã hoàn tất', refunded: 'Đã hủy & hoàn tiền' };
 export const REFUND_REASON = { soldOut: 'Cửa hàng báo hết suất', storeCancel: 'Cửa hàng hủy suất' };
 /** Thời gian tiền về theo nguồn thanh toán — chỉ là mô phỏng. */
-export const REFUND_ETA = { momo: 'tiền về ví ngay', zalopay: 'tiền về ví ngay', vietqr: 'về tài khoản trong 1–3 ngày làm việc', card: 'về thẻ trong 3–7 ngày làm việc' };
+export const REFUND_ETA = { wallet: 'tiền về ví ngay lập tức', momo: 'tiền về ví ngay', zalopay: 'tiền về ví ngay', vietqr: 'về tài khoản trong 1–3 ngày làm việc', card: 'về thẻ trong 3–7 ngày làm việc' };
 
 export function createSeedState() {
-  return {
+  const seed = {
     clock: 18 * 60 + 45, // phút hiện tại trong ngày (đồng bộ từ `time` mỗi khi sang phút mới)
     time: simTime(18 * 3600 + 45 * 60), // đồng hồ mô phỏng bắt đầu 18:45:00 và chạy theo thời gian thực
     ui: { view: 'landing', mode: 'customer', tab: 'explore', district: 'all', query: '', category: 'all', status: 'all', window: 'all', merchantStoreId: 'may' },
@@ -157,4 +163,7 @@ export function createSeedState() {
     orderStatusLog: Object.fromEntries(ORDERS.map((o) => [o.id, o.status])),
     notifiedKeys: ORDERS.map((o) => `${o.id}:status:${o.status}`),
   };
+  // Ví BlindBag: khách có sẵn 150.000đ nạp mẫu; đơn đang chờ → ký quỹ cho quán, đơn đã xong → đã đối soát.
+  buildWalletForOrders(seed);
+  return seed;
 }

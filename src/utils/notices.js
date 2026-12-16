@@ -37,8 +37,8 @@ export function statusNotice(o, bagName) {
   return {
     kind: 'order_refunded',
     title: `Đơn bị hủy & hoàn tiền · ${o.id}`,
-    text: `${store}: ${r?.reason ?? 'cửa hàng hủy suất'}. Đã hoàn ${formatVnd(r?.amount ?? o.unitPrice * o.qty)} về ${PAYMENT_LABEL[o.payment]} lúc ${r?.at ?? o.closedAt} — ${REFUND_ETA[o.payment]} (giả lập).`,
-    action: 'Bạn không cần làm gì thêm. Có thể đặt túi khác ở Khám phá.',
+    text: `${store}: ${r?.reason ?? 'cửa hàng hủy suất'}. Đã hoàn 100% ${formatVnd(r?.amount ?? o.unitPrice * o.qty)} về ${PAYMENT_LABEL[r?.method ?? o.payment]} lúc ${r?.at ?? o.closedAt} — ${REFUND_ETA[r?.method ?? o.payment]}.`,
+    action: r?.method === 'wallet' ? 'Số dư đã cộng lại vào Ví BlindBag, dùng ngay để đặt túi khác.' : 'Bạn không cần làm gì thêm. Có thể đặt túi khác ở Khám phá.',
   };
 }
 

@@ -9,6 +9,7 @@ import RevenueCommissionCard from './RevenueCommissionCard.jsx';
 import DailyInventoryPanel from './DailyInventoryPanel.jsx';
 import PendingOrders from './PendingOrders.jsx';
 import WeeklySchedulePanel from './WeeklySchedulePanel.jsx';
+import MerchantWalletPanel from './MerchantWalletPanel.jsx';
 
 export default function MerchantApp() {
   const { state, actions } = useBlindBagStore();
@@ -50,6 +51,10 @@ export default function MerchantApp() {
           <ReviewsPanel storeId={storeId} />
           <WeeklySchedulePanel storeId={storeId} />
         </aside>
+      </Container>
+
+      <Container className="pb-8 md:pb-10" innerClassName="border-t border-line pt-6 md:pt-8">
+        <MerchantWalletPanel key={storeId} storeId={storeId} />
       </Container>
     </>
   );

@@ -48,7 +48,7 @@ function createActions(dispatch, uiRef) {
 
     // ---- Khách hàng ----
     toggleNotify: (bagId) => dispatch({ type: 'TOGGLE_NOTIFY', bagId }),
-    placeOrder: ({ bagId, qty, payment, orderId }) => dispatch({ type: 'BUY', bagId, qty, payment, orderId }),
+    placeOrder: ({ bagId, qty, payment, orderId, idemKey }) => dispatch({ type: 'BUY', bagId, qty, payment, orderId, idemKey }),
     confirmPickup: (orderId) => dispatch({ type: 'PICKUP', orderId }),
     saveReview: ({ orderId, scores, tags, note }) => dispatch({ type: 'SAVE_REVIEW', orderId, scores, tags, note }),
 
@@ -63,6 +63,12 @@ function createActions(dispatch, uiRef) {
     setOpenTime: (storeId, time) => dispatch({ type: 'SET_OPEN_TIME', storeId, time }),
     setCommission: (rate) => dispatch({ type: 'SET_COMMISSION', rate }),
     markOrdersSeen: (storeId) => dispatch({ type: 'MARK_SEEN', storeId }),
+
+    // ---- Ví BlindBag (component dùng qua hook useWallet: có loading, chống lặp và báo lỗi thân thiện) ----
+    walletTopup: (amount, ref) => dispatch({ type: 'WALLET_TOPUP', amount, ref }),
+    saveBankAccount: (storeId, bank) => dispatch({ type: 'BANK_SAVE', storeId, bank }),
+    requestPayout: (storeId, amount, key) => dispatch({ type: 'PAYOUT_REQUEST', storeId, amount, key }),
+    reviewPayout: (payoutId, { approve, note, bankRef }) => dispatch({ type: 'PAYOUT_REVIEW', payoutId, approve, note, bankRef }),
 
     // ---- thông báo ----
     markNoticeRead: (id) => dispatch({ type: 'MARK_NOTICE_READ', id }),
@@ -89,6 +95,10 @@ export function BlindBagProvider({ children }) {
   const skipSave = useRef(false);
   const uiRef = useRef(state.ui);
   uiRef.current = state.ui;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  /** State mới nhất tại thời điểm gọi (dùng trong thao tác bất đồng bộ của ví, tránh đọc state cũ trong closure). */
+  const getState = useCallback(() => stateRef.current, []);
 
   const showToast = useCallback((message, duration = 3800) => setToast({ message, duration, key: Date.now() }), []);
   const actions = useMemo(() => createActions(dispatch, uiRef), []);
@@ -144,8 +154,8 @@ export function BlindBagProvider({ children }) {
 
   const openCenter = useCallback(() => setCenterOpen(true), []);
   const value = useMemo(
-    () => ({ state, actions, toast: showToast, confirm: setDialog, resetAll, storage, openCenter }),
-    [state, actions, showToast, resetAll, storage, openCenter],
+    () => ({ state, actions, getState, toast: showToast, confirm: setDialog, resetAll, storage, openCenter }),
+    [state, actions, getState, showToast, resetAll, storage, openCenter],
   );
 
   return createElement(

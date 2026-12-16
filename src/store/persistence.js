@@ -5,6 +5,7 @@
 import { PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, createSeedState } from '../data/mockData.js';
 import { normalizeRange, normalizeTime, resumeTime, simTime } from '../utils/timeAndFormat.js';
 import { isScore } from '../utils/rating.js';
+import { buildWalletForOrders } from './walletLedger.js';
 
 export const STORAGE_KEY = 'blindbag_goldhour_v1';
 export const SCHEMA_VERSION = 1;
@@ -15,6 +16,7 @@ const PERSISTED_KEYS = [
   'bags', 'orders', 'reviews', 'schedules', 'commissionRate', // dữ liệu nghiệp vụ
   'clock', 'time', 'orderSeq', 'noticeSeq', 'unseenOrders', // đồng hồ & bộ đếm
   'notices', 'notifiedKeys', 'orderStatusLog', // trung tâm thông báo + chống trùng
+  'wallet', // Ví BlindBag: số dư, sổ cái bất biến, tài khoản ngân hàng & lệnh rút của quán
   'ui', // chế độ, tab, bộ lọc đang chọn
 ];
 
@@ -63,6 +65,15 @@ export function migrateData(d) {
   if (!isObj(d.orderStatusLog) && Array.isArray(out.orders)) {
     out.orderStatusLog = Object.fromEntries(out.orders.filter(isObj).map((o) => [o.id, o.status]));
   }
+  // Dữ liệu từ trước khi có Ví BlindBag: dựng ví từ đơn hiện có (đơn chờ → ký quỹ, đơn xong → đã đối soát).
+  if (!isObj(d.wallet) && Array.isArray(out.orders) && out.orders.every((o) => isObj(o) && Number.isInteger(o.unitPrice) && Number.isInteger(o.qty))) {
+    out.orders = out.orders.map((o) => ({ ...o }));
+    try {
+      buildWalletForOrders(out);
+    } catch {
+      delete out.wallet; // để isValidData từ chối và quay về dữ liệu mẫu
+    }
+  }
   if (isObj(out.ui) && !PICKUP_WINDOWS.some((w) => w.id === out.ui.window)) out.ui = { ...out.ui, window: 'all' };
   // Góc nhìn (landing | app): dữ liệu bản cũ chưa có → để seed quyết định (landing); giá trị lạ → landing.
   if (isObj(out.ui)) {
@@ -98,6 +109,7 @@ export function isValidData(d) {
   if (!Array.isArray(d.bags) || !Array.isArray(d.orders) || !isObj(d.schedules) || !isObj(d.ui) || !isObj(d.reviews)) return false;
   if (![0, 15, 25].includes(d.commissionRate)) return false;
   if (!Number.isFinite(d.clock) || !Number.isFinite(d.orderSeq) || !Array.isArray(d.notices)) return false;
+  if (!isValidWallet(d.wallet)) return false;
   const bagIds = new Set();
   for (const b of d.bags) {
     if (!isObj(b) || typeof b.id !== 'string' || !Number.isInteger(b.qty) || b.qty < 0) return false;
@@ -110,6 +122,16 @@ export function isValidData(d) {
     if (!Number.isInteger(o.qty) || !isTime(o.pickupFrom) || !isTime(o.pickupTo)) return false;
   }
   return true;
+}
+
+function isValidWallet(w) {
+  if (!isObj(w) || !isObj(w.accounts) || !isObj(w.banks) || !Array.isArray(w.txns) || !Array.isArray(w.payouts)) return false;
+  if (typeof w.walletCode !== 'string' || !Number.isInteger(w.txSeq) || !Number.isInteger(w.payoutSeq)) return false;
+  for (const a of Object.values(w.accounts)) {
+    if (!isObj(a) || !Number.isInteger(a.available) || !Number.isInteger(a.pending) || a.available < 0 || a.pending < 0) return false;
+  }
+  return w.txns.every((t) => isObj(t) && typeof t.key === 'string' && Number.isInteger(t.dAvail) && Number.isInteger(t.dPending))
+    && w.payouts.every((p) => isObj(p) && typeof p.id === 'string' && Number.isInteger(p.amount) && isObj(p.bank));
 }
 
 /**

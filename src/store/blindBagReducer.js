@@ -1,8 +1,12 @@
 import { REFUND_REASON, REVIEW_CRITERIA, REVIEW_TAGS, STORES, createSeedState } from '../data/mockData.js';
 import { noticeKey, pickupExpiredNotice, pickupSoonNotice, statusNotice } from '../utils/notices.js';
-import { fromMinutes, realNowSec, realTime, simTime } from '../utils/timeAndFormat.js';
+import { formatVnd, fromMinutes, realNowSec, realTime, simTime, toMinutes } from '../utils/timeAndFormat.js';
 import { isScore } from '../utils/rating.js';
 import { bagStatus } from '../utils/bagStatus.js';
+import {
+  CUSTOMER_WALLET, WALLET_LIMITS, creditTopup, escrowOrder, getAccount, payOrderWithWallet, refundOrderMoney,
+  requestPayout, reviewPayout, settleOrder, splitAmount,
+} from './walletLedger.js';
 
 /**
  * Reducer duy nhất cho cả hai chế độ. Mỗi action làm việc trên bản sao (draft) rồi trả về,
@@ -21,7 +25,10 @@ export function blindBagReducer(state, action) {
   const bag = (id) => s.bags.find((b) => b.id === id);
   const order = (id) => s.orders.find((o) => o.id === id);
   const now = () => `Hôm nay, ${fromMinutes(s.clock)}`;
+  const stamp = () => ({ at: now(), atIso: new Date().toISOString() });
   const keys = new Set(s.notifiedKeys);
+  // Một bút toán ví thất bại giữa chừng → bỏ toàn bộ bản sao (tương đương ROLLBACK của transaction trong SQL).
+  let rollback = false;
   /** Thêm thông báo vào trung tâm, bỏ qua nếu khóa đã từng phát (chống trùng). */
   const notify = (key, notice, extra = {}) => {
     if (keys.has(key)) return;
@@ -31,14 +38,21 @@ export function blindBagReducer(state, action) {
     s.notices = s.notices.slice(0, 50);
   };
 
-  /** Hủy một đơn đang chờ nhận và hoàn tiền giả lập về nguồn thanh toán ban đầu. */
+  /**
+   * Hủy một đơn đang chờ nhận và hoàn 100% về Ví BlindBag của khách ngay lập tức (order_refund),
+   * đồng thời trừ doanh thu chờ của quán (pending_reversal). Đơn đã đối soát cho quán thì không hoàn được.
+   */
   const refund = (o, { reason, restock = false }) => {
-    if (o?.status !== 'pending') return;
+    if (o?.status !== 'pending' || o.settlement === 'settled') return;
+    if (o.settlement === 'escrow' && !refundOrderMoney(s, o, reason, stamp()).ok) {
+      rollback = true;
+      return;
+    }
     const b = bag(o.bagId);
     const amount = o.unitPrice * o.qty;
     o.status = 'refunded';
     o.closedAt = now();
-    o.refund = { amount, method: o.payment, at: now(), reason, today: true };
+    o.refund = { amount, method: o.settlement === 'reversed' ? 'wallet' : o.payment, at: now(), reason, today: true };
     b.soldToday = Math.max(0, b.soldToday - o.qty); // GMV & số túi đã bán của quán giảm tương ứng
     if (restock) b.qty += o.qty;
     // Thông báo cho khách được tạo ở bước theo dõi trạng thái cuối reducer.
@@ -72,24 +86,61 @@ export function blindBagReducer(state, action) {
       break;
     }
     case 'BUY': {
+      // book_bag_with_wallet / thanh toán VietQR: kiểm tra → trừ tồn kho → tạo đơn → ghi sổ, tất cả hoặc không gì cả.
       const b = bag(action.bagId);
-      if (bagStatus(b, s) !== 'available' || action.qty < 1 || action.qty > b.qty) return state;
+      if (!action.idemKey || s.orders.some((o) => o.idemKey === action.idemKey)) return state; // bấm 2 lần / gửi lại
+      if (!['wallet', 'vietqr'].includes(action.payment)) return state;
+      if (bagStatus(b, s) !== 'available' || !Number.isInteger(action.qty) || action.qty < 1 || action.qty > b.qty) return state;
+      if (s.orders.some((o) => o.id === action.orderId)) return state;
       b.qty -= action.qty;
       b.soldToday += action.qty;
       s.orderSeq += 1;
-      s.orders.unshift({
+      const { fee, net } = splitAmount(b.price * action.qty, s.commissionRate);
+      const o = {
         id: action.orderId, bagId: b.id, storeId: b.storeId, qty: action.qty,
         unitPrice: b.price, originalPrice: b.originalPrice, payment: action.payment,
         status: 'pending', placedAt: now(), pickupFrom: b.pickupFrom, pickupTo: b.pickupTo,
-      });
+        commissionRate: s.commissionRate, fee, net, settlement: 'none', idemKey: action.idemKey,
+        pickupToAtPayment: b.pickupTo, // như orders.pickup_end trong SQL: quán đổi giờ sớm hơn cũng không đối soát sớm
+      };
+      s.orders.unshift(o);
+      const paid = action.payment === 'wallet' ? payOrderWithWallet(s, o, action.idemKey, stamp()) : escrowOrder(s, o, stamp());
+      if (!paid.ok) return state; // không đủ số dư / ví bị khóa → không có gì thay đổi
       s.unseenOrders[b.storeId] = (s.unseenOrders[b.storeId] || 0) + 1;
       break;
     }
     case 'PICKUP': {
+      // confirm_order_pickup: đơn hoàn tất → đối soát ngay doanh thu chờ sang số dư có thể rút của quán.
       const o = order(action.orderId);
       if (o?.status !== 'pending') return state;
       o.status = 'done';
       o.closedAt = now();
+      if (!settleOrder(s, o, 'pickup', stamp()).ok) return state;
+      break;
+    }
+    case 'WALLET_TOPUP': {
+      // Webhook PayOS/VietQR báo có tiền (handle_bank_transfer): idempotent theo mã giao dịch ngân hàng.
+      const r = creditTopup(s, { amount: action.amount, ref: action.ref, at: stamp() });
+      if (!r.ok || r.replayed) return state;
+      notify(`topup:${action.ref}`, {
+        kind: 'wallet_topup',
+        title: `Nạp tiền thành công · +${formatVnd(action.amount)}`,
+        text: `Ví BlindBag vừa được cộng ${formatVnd(action.amount)}. Số dư khả dụng: ${formatVnd(getAccount(s.wallet, CUSTOMER_WALLET).available)}.`,
+        action: 'Dùng số dư để đặt giữ chỗ túi giờ vàng trong 1 chạm.',
+      });
+      break;
+    }
+    case 'BANK_SAVE':
+      s.wallet.banks[action.storeId] = { ...action.bank, updatedAt: now() };
+      break;
+    case 'PAYOUT_REQUEST': {
+      const r = requestPayout(s, { storeId: action.storeId, amount: action.amount, key: action.key, at: stamp() });
+      if (!r.ok || r.replayed) return state;
+      break;
+    }
+    case 'PAYOUT_REVIEW': {
+      const r = reviewPayout(s, { payoutId: action.payoutId, approve: action.approve, note: action.note, bankRef: action.bankRef, at: stamp() });
+      if (!r.ok || r.replayed) return state;
       break;
     }
     case 'REFUND': // quán hủy từng đơn (có thể trả túi về kho)
@@ -182,6 +233,16 @@ export function blindBagReducer(state, action) {
       break;
     default:
       return state;
+  }
+  if (rollback) return state;
+
+  // Tự đối soát (settle_due_orders): đơn quá khung nhận + 30 phút mà không khiếu nại → tiền về số dư có thể rút của quán.
+  // Mốc tính theo khung giờ lúc khách trả tiền (hoặc khung mới nếu quán gia hạn), không bao giờ sớm hơn.
+  for (const o of s.orders) {
+    const end = Math.max(toMinutes(o.pickupTo), toMinutes(o.pickupToAtPayment ?? o.pickupTo));
+    if (o.status === 'pending' && o.settlement === 'escrow' && s.clock >= end + WALLET_LIMITS.settleGraceMin) {
+      settleOrder(s, o, 'auto', stamp());
+    }
   }
 
   // Túi khách đã bật "Nhắc khi có lại" vừa mở bán trở lại → tạo thông báo.

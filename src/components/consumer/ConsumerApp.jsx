@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Compass, Leaf, ReceiptText } from 'lucide-react';
+import { Compass, Leaf, ReceiptText, Wallet } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import ExploreTab from './ExploreTab.jsx';
 import CheckoutModal from './CheckoutModal.jsx';
 import OrdersTab from './OrdersTab.jsx';
 import ImpactTab from './ImpactTab.jsx';
+import CustomerWalletTab from './CustomerWalletTab.jsx';
 import NoticeBanner from './NoticeBanner.jsx';
 
 const TABS = [
   { id: 'explore', label: 'Khám phá', Icon: Compass },
   { id: 'orders', label: 'Đơn của tôi', Icon: ReceiptText },
+  { id: 'wallet', label: 'Ví', Icon: Wallet },
   { id: 'impact', label: 'Tác động của tôi', Icon: Leaf },
 ];
 
@@ -68,6 +70,7 @@ export default function ConsumerApp() {
       <NoticeBanner onViewOrders={() => goTo('orders')} />
       {tab === 'explore' && <ExploreTab onOpenBag={setOpenBagId} />}
       {tab === 'orders' && <OrdersTab flashOrderId={flashOrderId} onFlash={setFlashOrderId} onExplore={() => goTo('explore')} />}
+      {tab === 'wallet' && <CustomerWalletTab />}
       {tab === 'impact' && <ImpactTab />}
 
       {openBagId && (

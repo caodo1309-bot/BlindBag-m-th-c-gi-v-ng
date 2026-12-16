@@ -14,7 +14,7 @@ const PILL = {
   closed: 'bg-slate-600 text-white',
 };
 
-const orderLine = (o) => `${o.id} · ${o.qty} túi · ${formatVnd(o.unitPrice * o.qty)} → hoàn về ${PAYMENT_LABEL[o.payment]}`;
+const orderLine = (o) => `${o.id} · ${o.qty} túi · ${formatVnd(o.unitPrice * o.qty)} → hoàn 100% về ${o.settlement === 'escrow' ? 'Ví BlindBag' : PAYMENT_LABEL[o.payment]}`;
 const refundTotal = (orders) => orders.reduce((s, o) => s + o.unitPrice * o.qty, 0);
 
 export default function InventoryRow({ bag }) {
@@ -41,7 +41,7 @@ export default function InventoryRow({ bag }) {
     }
     confirm({
       title: 'Báo hết suất và hoàn tiền cho khách?',
-      body: `“${bag.name}” sẽ về 0 túi và chuyển sang Đã hết túi. ${pending.length} đơn đang chờ nhận (${reserved} túi) sẽ bị hủy với lý do “${REFUND_REASON.soldOut}” và hoàn tiền về nguồn thanh toán ban đầu:`,
+      body: `“${bag.name}” sẽ về 0 túi và chuyển sang Đã hết túi. ${pending.length} đơn đang chờ nhận (${reserved} túi) sẽ bị hủy với lý do “${REFUND_REASON.soldOut}” và hoàn 100% ngay lập tức:`,
       details: pending.map(orderLine),
       summary: `Tổng hoàn lại (giả lập): ${formatVnd(refundTotal(pending))}`,
       actions: [

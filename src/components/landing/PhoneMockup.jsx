@@ -3,7 +3,7 @@ import BagArt from '../common/BagArt.jsx';
 /** Minh họa màn hình app (HTML + SVG, không dùng ảnh ngoài). */
 export default function PhoneMockup() {
   return (
-    <div className="relative mx-auto w-full max-w-[360px]" role="img" aria-label="Minh họa màn hình BlindBag: túi bánh ngọt cuối ngày của một tiệm bánh ở Quận 3, giá 49.000₫ thay vì 150.000₫, còn 2 túi, nhận 19:30 – 21:00">
+    <div className="relative mx-auto w-full max-w-[360px]" role="img" aria-label="Minh họa màn hình BlindBag: túi bánh ngọt cuối ngày của một tiệm bánh ở Quận 3, giá 49.000đ thay vì 150.000đ, còn 2 túi, nhận 19:30 – 21:00">
       <div className="rounded-[44px] border-[10px] border-slate-900 bg-bg shadow-2xl" aria-hidden="true">
         <div className="flex items-center justify-between rounded-t-[34px] bg-brand-deep px-5 pb-3 pt-4 text-white">
           <span className="text-sm font-bold">BlindBag</span><span className="text-xs">19:12</span>
@@ -17,7 +17,7 @@ export default function PhoneMockup() {
             <div className="grid gap-1 p-3 text-ink">
               <div className="flex justify-between"><span className="font-bold">Tiệm bánh Mây</span><span className="text-sm font-bold">★ 4,8</span></div>
               <span className="text-xs text-muted">Quận 3 · 1,2 km · Bánh ngọt</span>
-              <div className="flex items-end justify-between"><span><s className="block text-xs text-muted">150.000₫</s><b className="text-2xl font-extrabold text-accent-text">49.000₫</b></span><b className="text-sm text-accent-text">Còn 2 túi</b></div>
+              <div className="flex items-end justify-between"><span><s className="block text-xs text-muted">150.000đ</s><b className="text-2xl font-extrabold text-accent-text">49.000đ</b></span><b className="text-sm text-accent-text">Còn 2 túi</b></div>
               <span className="text-xs text-muted">Nhận túi 19:30 – 21:00</span>
               <span className="mt-1 rounded-xl bg-accent py-2.5 text-center text-sm font-bold text-white">Đặt giữ chỗ</span>
             </div>

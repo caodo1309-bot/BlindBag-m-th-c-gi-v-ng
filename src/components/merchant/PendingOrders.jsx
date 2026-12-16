@@ -1,5 +1,6 @@
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { PAYMENT_LABEL } from '../../data/mockData.js';
+import { orderMoney } from '../../store/walletLedger.js';
 import { formatVnd } from '../../utils/timeAndFormat.js';
 import { findBag } from '../../store/selectors.js';
 
@@ -11,11 +12,11 @@ export default function PendingOrders({ storeId }) {
     const bag = findBag(state, o.bagId);
     confirm({
       title: `Hủy suất ${o.id} và hoàn tiền?`,
-      body: `Khách được hoàn ${formatVnd(o.unitPrice * o.qty)} về ${PAYMENT_LABEL[o.payment]} (giả lập), đơn chuyển sang “Đã hủy & hoàn tiền”.`,
+      body: `Khách được hoàn 100% ${formatVnd(o.unitPrice * o.qty)} về Ví BlindBag ngay lập tức; ${formatVnd(orderMoney(o, state.commissionRate).net)} doanh thu chờ giao túi của quán bị trừ tương ứng. Đơn chuyển sang “Đã hủy & hoàn tiền”.`,
       checkbox: `Trả ${o.qty} túi về tồn kho “${bag.name}” để bán cho khách khác`,
       actions: [
         { label: 'Giữ đơn', variant: 'ghost' },
-        { label: 'Hủy & hoàn tiền', variant: 'danger', onClick: (restock) => { actions.refundOrders([o.id], restock); toast(`Đã hủy ${o.id} và hoàn ${formatVnd(o.unitPrice * o.qty)} cho khách (giả lập).`); } },
+        { label: 'Hủy & hoàn tiền', variant: 'danger', onClick: (restock) => { actions.refundOrders([o.id], restock); toast(`Đã hủy ${o.id} và hoàn ${formatVnd(o.unitPrice * o.qty)} về Ví BlindBag của khách.`); } },
       ],
     });
   };
@@ -33,7 +34,9 @@ export default function PendingOrders({ storeId }) {
                 <strong>{o.id}</strong> · {bag.name} × {o.qty}
                 <small className="block text-[13px] text-muted">{formatVnd(o.unitPrice * o.qty)} · {PAYMENT_LABEL[o.payment]} · nhận {o.pickupFrom} – {o.pickupTo}</small>
               </div>
-              <button type="button" className="btn-danger btn-sm" onClick={() => cancel(o)}>Hủy & hoàn tiền</button>
+              {o.settlement === 'settled'
+                ? <span className="max-w-[140px] text-right text-[13px] text-muted">Đã đối soát (quá giờ nhận), không hủy được</span>
+                : <button type="button" className="btn-danger btn-sm" onClick={() => cancel(o)}>Hủy & hoàn tiền</button>}
             </div>
           );
         })}

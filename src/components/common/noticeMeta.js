@@ -1,4 +1,4 @@
-import { AlarmClock, Bell, CheckCircle2, Clock, ReceiptText, ShoppingBag, TimerOff, Undo2 } from 'lucide-react';
+import { AlarmClock, Bell, CheckCircle2, Clock, ReceiptText, ShoppingBag, TimerOff, Undo2, Wallet } from 'lucide-react';
 
 /** Biểu tượng + màu theo loại thông báo. */
 export const NOTICE_META = {
@@ -8,6 +8,7 @@ export const NOTICE_META = {
   pickup_soon: { Icon: AlarmClock, tone: 'bg-accent-soft text-accent-text', label: 'Sắp hết giờ' },
   pickup_expired: { Icon: TimerOff, tone: 'bg-danger-soft text-danger-text', label: 'Quá giờ' },
   window_changed: { Icon: Clock, tone: 'bg-accent-soft text-accent-text', label: 'Đổi giờ' },
+  wallet_topup: { Icon: Wallet, tone: 'bg-brand-soft text-ok', label: 'Ví' },
   restock: { Icon: ShoppingBag, tone: 'bg-brand-soft text-brand-text', label: 'Có túi' },
   info: { Icon: Bell, tone: 'bg-surface2 text-muted', label: 'Cập nhật' },
 };
