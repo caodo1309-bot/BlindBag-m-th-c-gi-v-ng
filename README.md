@@ -76,3 +76,10 @@ npm run build && npx cap add android && npx cap sync && node scripts/cap-native-
 Trong app native: bỏ qua landing, GPS qua `@capacitor/geolocation`, thông báo đẩy nhắc 15 phút trước giờ hết nhận túi,
 Cài đặt tài khoản & Bảo mật có **Xóa vĩnh viễn tài khoản** (`supabase/account_deletion_rpc.sql`).
 
+## Nhờ Shipper lấy hộ (0đ phí API)
+
+Đơn đang chờ nhận có nút **Nhờ Shipper lấy hộ** (`src/components/consumer/BookShipperModal.jsx`): cảnh báo giờ nên đặt xe,
+thông tin lấy hàng sao chép 1 chạm, mở nhanh Grab / Ahamove (app nếu đã cài, không thì trang web) và chỉ đường Google Maps.
+Không gọi API giao hàng nào: khách tự đặt xe và tự trả phí ship. Khi khách mở app giao hàng, đơn được đánh dấu
+`pickupMethod: 'shipper'` để MyStore thấy *"Khách nhờ tài xế lấy hộ"* (SQL: cột `orders.pickup_method`, RPC `set_order_pickup_method`).
+

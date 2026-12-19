@@ -32,6 +32,11 @@ export default function PendingOrders({ storeId }) {
             <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-line py-3 [&+&]:border-t">
               <div>
                 <strong>{o.id}</strong> · {bag.name} × {o.qty}
+                {o.pickupMethod === 'shipper' && (
+                  <span className="mt-1 block w-fit rounded-lg bg-accent-soft px-2 py-1 text-[13px] font-bold text-accent-text" data-testid="shipper-note">
+                    🛵 Khách nhờ tài xế lấy hộ — đối chiếu đúng mã {o.id} trước khi giao, không thu tiền tài xế
+                  </span>
+                )}
                 <small className="block text-[13px] text-muted">{formatVnd(o.unitPrice * o.qty)} · {PAYMENT_LABEL[o.payment]} · nhận {o.pickupFrom} – {o.pickupTo}</small>
               </div>
               {o.settlement === 'settled'

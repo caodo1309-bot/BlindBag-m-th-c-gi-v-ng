@@ -75,6 +75,8 @@ function createActions(dispatch, uiRef) {
     walletTopup: (amount, ref) => dispatch({ type: 'WALLET_TOPUP', amount, ref }),
     saveBankAccount: (storeId, bank) => dispatch({ type: 'BANK_SAVE', storeId, bank }),
     requestPayout: (storeId, amount, key) => dispatch({ type: 'PAYOUT_REQUEST', storeId, amount, key }),
+    /** 'shipper' = khách nhờ tài xế lấy hộ (MyStore thấy ghi chú), 'self' = tự đến nhận. */
+    setPickupMethod: (orderId, method) => dispatch({ type: 'SET_PICKUP_METHOD', orderId, method }),
     cashoutCustomerBalance: ({ amount, key, bankLabel }) => dispatch({ type: 'WALLET_CASHOUT', amount, key, bankLabel }),
     reviewPayout: (payoutId, { approve, note, bankRef }) => dispatch({ type: 'PAYOUT_REVIEW', payoutId, approve, note, bankRef }),
 

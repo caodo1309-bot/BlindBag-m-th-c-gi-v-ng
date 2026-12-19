@@ -118,6 +118,16 @@ export function blindBagReducer(state, action) {
       if (!settleOrder(s, o, 'pickup', stamp()).ok) return state;
       break;
     }
+    case 'SET_PICKUP_METHOD': {
+      // Khách báo sẽ nhờ tài xế lấy hộ (hoặc đổi lại tự đến). Chỉ là ghi chú cho quán: không đổi tiền, không đổi trạng thái.
+      const o = order(action.orderId);
+      if (o?.status !== 'pending' || !['self', 'shipper'].includes(action.method)) return state;
+      if ((o.pickupMethod ?? 'self') === action.method) return state;
+      o.pickupMethod = action.method;
+      o.pickupMethodAt = now();
+      if (action.method === 'shipper') s.unseenOrders[o.storeId] = (s.unseenOrders[o.storeId] || 0) + 1; // MyStore hiện chấm báo
+      break;
+    }
     case 'WALLET_TOPUP': {
       // Webhook PayOS/VietQR báo có tiền (handle_bank_transfer): idempotent theo mã giao dịch ngân hàng.
       const r = creditTopup(s, { amount: action.amount, ref: action.ref, at: stamp() });

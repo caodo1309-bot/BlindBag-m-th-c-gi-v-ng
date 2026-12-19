@@ -59,13 +59,22 @@ select public.book_bag_with_wallet('00000000-0000-0000-0000-0000000000b2', 1, 'k
 select t.ok((select available_balance = 0 from public.wallets), 'D dùng hết số dư đặt 1 túi');
 select t.err($$select public.delete_my_account('XOA')$$, 'ACCOUNT_HAS_ACTIVE_ORDERS', 'còn đơn chờ nhận túi → chặn xóa');
 
+-- ---------- Nhờ Shipper lấy hộ ----------
+select t.ok((select public.set_order_pickup_method((select id from public.orders where idempotency_key = 'key-D-000001'), 'shipper') ->> 'pickup_method') = 'shipper', 'khách báo nhờ tài xế lấy hộ');
+select t.err($$select public.set_order_pickup_method((select id from public.orders where idempotency_key = 'key-D-000001'), 'drone')$$, 'INVALID_PICKUP_METHOD', 'cách nhận lạ bị từ chối');
+
 -- ---------- Chủ quán N: còn tiền ký quỹ → chặn ----------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ee","role":"authenticated"}', false);
 select t.err($$select public.delete_my_account('XOA')$$, 'STORE_HAS_BALANCE', 'cửa hàng còn doanh thu chờ đối soát → chặn xóa');
 
+select t.ok((select pickup_method = 'shipper' from public.orders where idempotency_key = 'key-D-000001'), 'đơn lưu pickup_method = shipper cho quán đối chiếu');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000e","role":"authenticated"}', false);
+select t.err($$select public.set_order_pickup_method((select id from public.orders where idempotency_key = 'key-D-000001'), 'self')$$, 'ORDER_NOT_FOUND', 'khách khác không sửa được cách nhận của đơn');
+
 -- ---------- D nhận túi → đơn đối soát xong → xóa được ----------
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000d","role":"authenticated"}', false);
 select public.confirm_order_pickup((select id from public.orders where idempotency_key = 'key-D-000001'));
+select t.err($$select public.set_order_pickup_method((select id from public.orders where idempotency_key = 'key-D-000001'), 'self')$$, 'ORDER_NOT_PICKABLE', 'đơn đã nhận túi không đổi cách nhận được nữa');
 select t.ok((select (public.delete_my_account(' xoa ') ->> 'deleted')::boolean), 'D xóa tài khoản thành công (chấp nhận "xoa" có khoảng trắng)');
 select t.err($$select public.book_bag_with_wallet('00000000-0000-0000-0000-0000000000b2', 1, 'key-D-000002')$$, 'ACCOUNT_DELETED', 'JWT cũ còn hạn cũng không đặt túi được');
 select t.err($$select public.register_device('fcm-token-D-0000000000000001', 'android')$$, 'ACCOUNT_DELETED', 'JWT cũ không đăng ký lại thiết bị');

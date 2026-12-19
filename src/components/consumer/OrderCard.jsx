@@ -1,4 +1,4 @@
-import { Clock, MapPin, Wallet } from 'lucide-react';
+import { Bike, Clock, MapPin, Wallet } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { ORDER_STATUS_LABEL, PAYMENT_LABEL, STORES } from '../../data/mockData.js';
 import { formatVnd } from '../../utils/timeAndFormat.js';
@@ -8,7 +8,7 @@ import SlideToConfirm from './SlideToConfirm.jsx';
 import PickupCountdown from './PickupCountdown.jsx';
 import DirectionsLink from './DirectionsLink.jsx';
 
-export default function OrderCard({ order, flash, onPickedUp }) {
+export default function OrderCard({ order, flash, onPickedUp, onBookShipper }) {
   const { state, actions, confirm, toast } = useBlindBagStore();
   const bag = findBag(state, order.bagId);
   const store = STORES[order.storeId];
@@ -41,6 +41,9 @@ export default function OrderCard({ order, flash, onPickedUp }) {
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <span className="mb-1 inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-[13px] font-bold text-brand-text">{ORDER_STATUS_LABEL.pending}</span>
+          {order.pickupMethod === 'shipper' && (
+            <span className="mb-1 ml-1.5 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[13px] font-bold text-accent-text"><Bike size={13} aria-hidden="true" />Tài xế lấy hộ</span>
+          )}
           <h3 className="text-lg font-bold">{store.name}</h3>
           <p>{bag.name} × {order.qty}</p>
           <p className="text-sm text-muted">Đặt lúc {order.placedAt}</p>
@@ -65,7 +68,14 @@ export default function OrderCard({ order, flash, onPickedUp }) {
       <SlideToConfirm label="Vuốt để xác nhận đã nhận túi" doneLabel="Đã xác nhận nhận túi" onConfirm={pickup} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <DirectionsLink store={store} />
+        <div className="flex flex-wrap gap-2">
+          <DirectionsLink store={store} />
+          {onBookShipper && phase !== 'expired' && (
+            <button type="button" className="btn-secondary btn-sm" onClick={onBookShipper}>
+              <Bike size={18} aria-hidden="true" />Nhờ Shipper lấy hộ
+            </button>
+          )}
+        </div>
         <button type="button" className="min-h-[44px] px-1 font-semibold text-brand-text underline" onClick={confirmByButton}>Xác nhận bằng nút</button>
       </div>
       <p className="text-sm text-muted">Chỉ xác nhận khi nhân viên đã trao túi cho bạn tại quầy.</p>

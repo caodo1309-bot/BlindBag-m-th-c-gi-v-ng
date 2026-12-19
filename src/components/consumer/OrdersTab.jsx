@@ -6,6 +6,7 @@ import { ORDER_STATUS_LABEL } from '../../data/mockData.js';
 import OrderCard from './OrderCard.jsx';
 import OrderHistory from './OrderHistory.jsx';
 import ReviewModal from './ReviewModal.jsx';
+import BookShipperModal from './BookShipperModal.jsx';
 
 const SectionTitle = ({ children, count }) => (
   <h2 className="mb-3 mt-7 flex items-center gap-2.5 text-xl font-bold">
@@ -20,6 +21,9 @@ export default function OrdersTab({ flashOrderId, onFlash, onExplore }) {
   const pending = state.orders.filter((o) => o.status === 'pending');
   const closed = state.orders.filter((o) => o.status !== 'pending');
   const [reviewOrderId, setReviewOrderId] = useState(null);
+  const [shipperOrderId, setShipperOrderId] = useState(null);
+  // Chỉ đơn đang chờ nhận (paid_pending_pickup) mới nhờ shipper được; đơn vừa đổi trạng thái → modal tự đóng.
+  const shipperOrder = pending.find((o) => o.id === shipperOrderId);
 
   return (
     <Container className="py-6 md:py-8" innerClassName="max-w-[820px]">
@@ -36,7 +40,7 @@ export default function OrdersTab({ flashOrderId, onFlash, onExplore }) {
       <SectionTitle count={pending.length}>{ORDER_STATUS_LABEL.pending}</SectionTitle>
       {pending.length ? (
         <div className="grid gap-4">
-          {pending.map((o) => <OrderCard key={o.id} order={o} flash={flashOrderId === o.id} onPickedUp={onFlash} />)}
+          {pending.map((o) => <OrderCard key={o.id} order={o} flash={flashOrderId === o.id} onPickedUp={onFlash} onBookShipper={() => setShipperOrderId(o.id)} />)}
         </div>
       ) : (
         <div className="grid justify-items-center gap-2 rounded-2xl border border-dashed border-line px-4 py-8 text-center">
@@ -48,6 +52,7 @@ export default function OrdersTab({ flashOrderId, onFlash, onExplore }) {
 
       <SectionTitle count={closed.length}>Đã hoàn tất / Đã hủy</SectionTitle>
       <OrderHistory orders={closed} flashOrderId={flashOrderId} onReview={setReviewOrderId} />
+      {shipperOrder && <BookShipperModal order={shipperOrder} onClose={() => setShipperOrderId(null)} />}
       {reviewOrderId && <ReviewModal orderId={reviewOrderId} onClose={() => setReviewOrderId(null)} />}
     </Container>
   );

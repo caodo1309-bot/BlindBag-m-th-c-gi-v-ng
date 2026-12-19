@@ -123,6 +123,12 @@ create table if not exists public.orders (
 alter table public.orders drop constraint if exists orders_payment_method_check;
 alter table public.orders add constraint orders_payment_method_check check (payment_method in ('wallet', 'vietqr', 'momo'));
 
+-- Cách nhận túi: khách tự đến (self) hoặc nhờ tài xế Grab/Ahamove lấy hộ (shipper) — chỉ là ghi chú cho quán.
+alter table public.orders add column if not exists pickup_method text not null default 'self';
+do $$ begin
+  alter table public.orders add constraint orders_pickup_method_chk check (pickup_method in ('self', 'shipper'));
+exception when duplicate_object then null; end $$;
+
 create index if not exists orders_customer_idx on public.orders (customer_id, created_at desc);
 create index if not exists orders_store_idx on public.orders (store_id, created_at desc);
 create index if not exists orders_settle_due_idx on public.orders (pickup_end)
@@ -727,6 +733,22 @@ begin
 end $$;
 
 -- Khách báo sự cố (túi không đúng, quán không giao…) → chặn tự đối soát, chờ Admin xử lý.
+-- "Nhờ Shipper lấy hộ": khách báo quán sẽ có tài xế đến lấy (hoặc đổi lại tự đến). Không đổi tiền, không đổi trạng thái đơn.
+create or replace function public.set_order_pickup_method(p_order_id uuid, p_method text)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_uid uuid := public._require_uid();
+  o public.orders;
+begin
+  if p_method not in ('self', 'shipper') then perform public._raise('INVALID_PICKUP_METHOD'); end if;
+  select * into o from public.orders where id = p_order_id for update;
+  if not found or o.customer_id <> v_uid then perform public._raise('ORDER_NOT_FOUND'); end if;
+  if o.status <> 'paid_pending_pickup' then perform public._raise('ORDER_NOT_PICKABLE', o.status); end if;
+  update public.orders set pickup_method = p_method where id = o.id returning * into o;
+  return public._order_json(o, false) || jsonb_build_object('pickup_method', o.pickup_method);
+end $$;
+
 create or replace function public.open_order_dispute(p_order_id uuid, p_reason text)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -1200,6 +1222,7 @@ grant execute on function
   public.create_vietqr_order(uuid, integer, text),
   public.create_momo_order(uuid, integer, text),
   public.confirm_order_pickup(uuid),
+  public.set_order_pickup_method(uuid, text),
   public.open_order_dispute(uuid, text),
   public.merchant_refund_order(uuid, boolean, text),
   public.report_bag_sold_out(uuid),

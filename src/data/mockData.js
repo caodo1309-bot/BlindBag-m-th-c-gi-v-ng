@@ -88,17 +88,18 @@ export const PICKUP_WINDOWS = [
  * Cửa hàng mẫu. `lat`/`lng` là tọa độ thực tế (WGS84) của tuyến đường/khu vực ghi trong `address` tại TP.HCM,
  * dùng để: tính khoảng cách đường chim bay (Haversine, không gọi API), đặt ghim trên bản đồ,
  * và tạo link chỉ đường Google Maps miễn phí. Tên quán là giả lập.
+ * `phone` (không bắt buộc): số điện thoại MẪU để demo tính năng "Nhờ Shipper lấy hộ", không phải số thật của quán nào.
  */
 export const STORES = {
-  may: { name: 'Tiệm bánh Mây', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', lat: 10.78207, lng: 106.68703, ratingBase: baseRating(4.8, 48) },
-  goc: { name: 'Góc Croissant', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', lat: 10.77452, lng: 106.70386, ratingBase: baseRating(4.7, 36) },
+  may: { name: 'Tiệm bánh Mây', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 501', lat: 10.78207, lng: 106.68703, ratingBase: baseRating(4.8, 48) },
+  goc: { name: 'Góc Croissant', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', phone: '0901 234 502', lat: 10.77452, lng: 106.70386, ratingBase: baseRating(4.7, 36) },
   san: { name: 'Cà phê Sân Thượng', district: 'Bình Thạnh', address: 'Đường D2, Phường 25, Bình Thạnh', lat: 10.80655, lng: 106.71580, ratingBase: baseRating(4.6, 22) },
-  batu: { name: 'Cơm nhà Bà Tư', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', lat: 10.83615, lng: 106.66172, ratingBase: baseRating(4.6, 31) },
-  kaze: { name: 'Sushi Kaze', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', lat: 10.78012, lng: 106.70445, ratingBase: baseRating(4.9, 64) },
+  batu: { name: 'Cơm nhà Bà Tư', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', phone: '0901 234 504', lat: 10.83615, lng: 106.66172, ratingBase: baseRating(4.6, 31) },
+  kaze: { name: 'Sushi Kaze', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', phone: '0901 234 505', lat: 10.78012, lng: 106.70445, ratingBase: baseRating(4.9, 64) },
   vuon: { name: 'Vườn Xanh Organic', district: 'Thủ Đức', address: '35 Đường số 6, Phường Linh Chiểu, Thủ Đức', lat: 10.85660, lng: 106.76210, ratingBase: baseRating(4.5, 15) },
-  coba: { name: 'Bánh mì Cô Ba', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', lat: 10.78618, lng: 106.68462, ratingBase: baseRating(4.6, 27) },
+  coba: { name: 'Bánh mì Cô Ba', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 507', lat: 10.78618, lng: 106.68462, ratingBase: baseRating(4.6, 27) },
   moc: { name: 'Trà Mộc', district: 'Gò Vấp', address: '88 Nguyễn Oanh, Phường 7, Gò Vấp', lat: 10.83460, lng: 106.67810, ratingBase: baseRating(4.4, 12) },
-  hatde: { name: 'Lò bánh Hạt Dẻ', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', lat: 10.80410, lng: 106.71620, ratingBase: baseRating(4.8, 40) },
+  hatde: { name: 'Lò bánh Hạt Dẻ', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', phone: '0901 234 509', lat: 10.80410, lng: 106.71620, ratingBase: baseRating(4.8, 40) },
   chin: { name: 'Sạp trái cây Chín Mọng', district: 'Phú Nhuận', address: 'Gian 52, chợ Phú Nhuận, Đường Thích Quảng Đức, Phường 3, Phú Nhuận', lat: 10.79949, lng: 106.68014, ratingBase: baseRating(4.5, 18) },
 };
 
@@ -139,6 +140,8 @@ const REVIEWS = {
   },
 };
 
+/** Cách nhận túi: khách tự đến quầy, hoặc nhờ tài xế (Grab/Ahamove…) do khách tự đặt và tự trả phí ship. */
+export const PICKUP_METHOD_LABEL = { self: 'Tự đến nhận', shipper: 'Khách nhờ tài xế lấy hộ' };
 export const ORDER_STATUS_LABEL = { pending: 'Đang chờ nhận', done: 'Đã hoàn tất', refunded: 'Đã hủy & hoàn tiền' };
 export const REFUND_REASON = { soldOut: 'Cửa hàng báo hết suất', storeCancel: 'Cửa hàng hủy suất' };
 /** Thời gian tiền về theo nguồn thanh toán — chỉ là mô phỏng. */
