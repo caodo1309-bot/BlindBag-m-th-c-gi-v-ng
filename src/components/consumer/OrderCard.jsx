@@ -1,8 +1,8 @@
 import { Bike, Clock, MapPin, Wallet } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
-import { ORDER_STATUS_LABEL, PAYMENT_LABEL, STORES } from '../../data/mockData.js';
+import { ORDER_STATUS_LABEL, PAYMENT_LABEL } from '../../data/mockData.js';
 import { formatVnd } from '../../utils/timeAndFormat.js';
-import { findBag } from '../../store/selectors.js';
+import { findBag, selectStore } from '../../store/selectors.js';
 import { usePickupPhase } from '../../hooks/useClock.js';
 import SlideToConfirm from './SlideToConfirm.jsx';
 import PickupCountdown from './PickupCountdown.jsx';
@@ -11,7 +11,7 @@ import DirectionsLink from './DirectionsLink.jsx';
 export default function OrderCard({ order, flash, onPickedUp, onBookShipper }) {
   const { state, actions, confirm, toast } = useBlindBagStore();
   const bag = findBag(state, order.bagId);
-  const store = STORES[order.storeId];
+  const store = selectStore(state, order.storeId);
   const { phase } = usePickupPhase(order);
   const border = flash ? 'border-accent ring-4 ring-accent/20'
     : phase === 'critical' || phase === 'expired' ? 'border-[#DC2626] ring-4 ring-[#DC2626]/15'

@@ -1,6 +1,6 @@
 # BlindBag – Ẩm thực giờ vàng
 
-Landing page + demo ứng dụng săn **túi bất ngờ cuối ngày** tại TP.HCM, trong một SPA duy nhất
+Landing page + demo ứng dụng săn **túi bất ngờ cuối ngày** trên khắp Việt Nam (34 tỉnh, thành phố), trong một SPA duy nhất
 (React 18 + Vite 5 + Tailwind CSS 3 + lucide-react). Tên ngắn trên icon/nhãn app: **BlindBag**.
 
 > Toàn bộ cửa hàng, giá, thanh toán, hoàn tiền, thời gian mô phỏng, thông báo, đánh giá và chỉ số tác động
@@ -35,6 +35,19 @@ Dữ liệu lưu trong `localStorage["blindbag_goldhour_v1"]` (`src/store/persis
 Ví khách hàng (nạp qua VietQR/PayOS, đặt túi 1 chạm, hoàn 100% tức thì khi quán hết suất) và ví cửa hàng (doanh thu tạm giữ tới khi giao túi, rút tiền về ngân hàng có Admin duyệt).
 - Backend Supabase: `supabase/wallet_schema.sql` (bảng, RLS, RPC sổ cái) + `supabase/functions/payos-webhook`.
 - Bản demo chạy trên sổ cái cục bộ cùng quy tắc. Xem **[`deploy/WALLET.md`](deploy/WALLET.md)**.
+
+## Toàn quốc (34 tỉnh, thành phố)
+
+- Nút 📍 ở đầu màn Khám phá: chọn **Tỉnh/Thành → Khu vực** (`src/components/common/LocationPickerModal.jsx`,
+  dữ liệu nhẹ `src/data/vietnamLocations.js`) hoặc **Gần tôi** (GPS, bán kính 2–50 km). Lựa chọn lưu ở
+  `localStorage["blindbag_area_v1"]` (`src/store/areaPreference.js`).
+- Khu vực chưa có quán → "BlindBag sắp có mặt tại …" với danh sách chờ và form đăng ký đối tác điền sẵn tỉnh.
+- Địa chỉ cửa hàng (form đối tác + MyStore): Tỉnh/Thành → Khu vực → Phường/Xã → Số nhà, tên đường → ghim tọa độ
+  (GPS hoặc dán link Google Maps, xem trước bằng bản đồ nhúng — 0đ API).
+- Backend: `supabase/schema_nationwide.sql` — cột địa chỉ chuẩn hóa, `vn_provinces`, `merchant_applications`,
+  `area_waitlist`, RPC `get_nearby_bags` (Haversine + chỉ mục GiST, không cần PostGIS; ~1 ms trên 20.000 quán).
+  Chạy **sau** `wallet_schema.sql` và `account_deletion_rpc.sql`.
+- Chưa cấu hình Supabase: danh sách chờ và đơn đối tác được lưu trên thiết bị (chế độ demo).
 
 ## Deploy & hiệu năng
 

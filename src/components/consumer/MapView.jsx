@@ -316,7 +316,7 @@ export default function MapView({ items, origin, onOpenBag }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, selectedId, signature]);
 
-  // Điểm xuất phát (vị trí GPS hoặc trung tâm Quận 1).
+  // Điểm xuất phát (vị trí GPS hoặc trung tâm tỉnh/thành đang xem).
   useEffect(() => {
     if (!mapReady) return undefined;
     const { AdvancedMarkerElement } = libRef.current;

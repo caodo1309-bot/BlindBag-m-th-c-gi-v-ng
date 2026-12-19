@@ -4,7 +4,7 @@ import { AlertTriangle, Bike, Check, ClipboardCopy, Clock, Copy, Map, Navigation
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useNow } from '../../hooks/useClock.js';
 import { useModal } from '../../hooks/useModal.js';
-import { STORES } from '../../data/mockData.js';
+import { selectStore } from '../../store/selectors.js';
 import {
   DELIVERY_APPS, copyText, driverDirectionsUrl, driverNote, fullAddress, openDeliveryApp, pickupSummary, placeUrl, shipperTiming,
 } from '../../utils/deliveryApps.js';
@@ -43,11 +43,11 @@ const TIMING_STYLE = {
  * và báo cho quán biết sẽ có tài xế đến lấy (order.pickupMethod = 'shipper').
  */
 export default function BookShipperModal({ order, onClose }) {
-  const { actions, toast } = useBlindBagStore();
+  const { state, actions, toast } = useBlindBagStore();
   const now = useNow();
   const closeRef = useModal(onClose);
   const [copiedKey, setCopiedKey] = useState(null);
-  const store = STORES[order.storeId];
+  const store = selectStore(state, order.storeId);
   const timing = shipperTiming(order, now);
   const isShipper = order.pickupMethod === 'shipper';
   const closed = timing.state === 'closed';

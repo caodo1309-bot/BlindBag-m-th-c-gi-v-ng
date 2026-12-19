@@ -18,8 +18,6 @@ export const STATUS_FILTERS = [
   { id: 'upcoming', label: 'Sắp mở bán' },
 ];
 
-export const DISTRICTS = ['Quận 1', 'Quận 3', 'Phú Nhuận', 'Bình Thạnh', 'Gò Vấp', 'Thủ Đức'];
-
 /**
  * Vị trí mặc định để tính khoảng cách khi người dùng từ chối GPS, trình duyệt không hỗ trợ
  * hoặc chưa lấy được vị trí: trung tâm Quận 1 (khu Nhà hát Thành phố – đường Đồng Khởi).
@@ -85,25 +83,30 @@ export const PICKUP_WINDOWS = [
 ];
 
 /**
- * Cửa hàng mẫu. `lat`/`lng` là tọa độ thực tế (WGS84) của tuyến đường/khu vực ghi trong `address` tại TP.HCM,
+ * Cửa hàng mẫu trên nhiều tỉnh/thành. `lat`/`lng` là tọa độ thực tế (WGS84) của tuyến đường/khu vực ghi trong `address`,
+ * `provinceCode` theo src/data/vietnamLocations.js, `district` là khu vực quen gọi (quận/huyện cũ),
  * dùng để: tính khoảng cách đường chim bay (Haversine, không gọi API), đặt ghim trên bản đồ,
  * và tạo link chỉ đường Google Maps miễn phí. Tên quán là giả lập.
  * `phone` (không bắt buộc): số điện thoại MẪU để demo tính năng "Nhờ Shipper lấy hộ", không phải số thật của quán nào.
  */
 export const STORES = {
-  may: { name: 'Tiệm bánh Mây', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 501', lat: 10.78207, lng: 106.68703, ratingBase: baseRating(4.8, 48) },
-  goc: { name: 'Góc Croissant', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', phone: '0901 234 502', lat: 10.77452, lng: 106.70386, ratingBase: baseRating(4.7, 36) },
-  san: { name: 'Cà phê Sân Thượng', district: 'Bình Thạnh', address: 'Đường D2, Phường 25, Bình Thạnh', lat: 10.80655, lng: 106.71580, ratingBase: baseRating(4.6, 22) },
-  batu: { name: 'Cơm nhà Bà Tư', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', phone: '0901 234 504', lat: 10.83615, lng: 106.66172, ratingBase: baseRating(4.6, 31) },
-  kaze: { name: 'Sushi Kaze', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', phone: '0901 234 505', lat: 10.78012, lng: 106.70445, ratingBase: baseRating(4.9, 64) },
-  vuon: { name: 'Vườn Xanh Organic', district: 'Thủ Đức', address: '35 Đường số 6, Phường Linh Chiểu, Thủ Đức', lat: 10.85660, lng: 106.76210, ratingBase: baseRating(4.5, 15) },
-  coba: { name: 'Bánh mì Cô Ba', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 507', lat: 10.78618, lng: 106.68462, ratingBase: baseRating(4.6, 27) },
-  moc: { name: 'Trà Mộc', district: 'Gò Vấp', address: '88 Nguyễn Oanh, Phường 7, Gò Vấp', lat: 10.83460, lng: 106.67810, ratingBase: baseRating(4.4, 12) },
-  hatde: { name: 'Lò bánh Hạt Dẻ', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', phone: '0901 234 509', lat: 10.80410, lng: 106.71620, ratingBase: baseRating(4.8, 40) },
-  chin: { name: 'Sạp trái cây Chín Mọng', district: 'Phú Nhuận', address: 'Gian 52, chợ Phú Nhuận, Đường Thích Quảng Đức, Phường 3, Phú Nhuận', lat: 10.79949, lng: 106.68014, ratingBase: baseRating(4.5, 18) },
+  may: { name: 'Tiệm bánh Mây', provinceCode: '79', district: 'Quận 3', address: '48 Trần Quốc Thảo, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 501', lat: 10.78207, lng: 106.68703, ratingBase: baseRating(4.8, 48) },
+  goc: { name: 'Góc Croissant', provinceCode: '79', district: 'Quận 1', address: '12 Tôn Thất Thiệp, Phường Bến Nghé, Quận 1', phone: '0901 234 502', lat: 10.77452, lng: 106.70386, ratingBase: baseRating(4.7, 36) },
+  san: { name: 'Cà phê Sân Thượng', provinceCode: '79', district: 'Bình Thạnh', address: 'Đường D2, Phường 25, Bình Thạnh', lat: 10.80655, lng: 106.71580, ratingBase: baseRating(4.6, 22) },
+  batu: { name: 'Cơm nhà Bà Tư', provinceCode: '79', district: 'Gò Vấp', address: '210 Quang Trung, Phường 10, Gò Vấp', phone: '0901 234 504', lat: 10.83615, lng: 106.66172, ratingBase: baseRating(4.6, 31) },
+  kaze: { name: 'Sushi Kaze', provinceCode: '79', district: 'Quận 1', address: '7 Thái Văn Lung, Phường Bến Nghé, Quận 1', phone: '0901 234 505', lat: 10.78012, lng: 106.70445, ratingBase: baseRating(4.9, 64) },
+  vuon: { name: 'Vườn Xanh Organic', provinceCode: '79', district: 'Thủ Đức', address: '35 Đường số 6, Phường Linh Chiểu, Thủ Đức', lat: 10.85660, lng: 106.76210, ratingBase: baseRating(4.5, 15) },
+  coba: { name: 'Bánh mì Cô Ba', provinceCode: '79', district: 'Quận 3', address: '160 Lý Chính Thắng, Phường Võ Thị Sáu, Quận 3', phone: '0901 234 507', lat: 10.78618, lng: 106.68462, ratingBase: baseRating(4.6, 27) },
+  moc: { name: 'Trà Mộc', provinceCode: '79', district: 'Gò Vấp', address: '88 Nguyễn Oanh, Phường 7, Gò Vấp', lat: 10.83460, lng: 106.67810, ratingBase: baseRating(4.4, 12) },
+  hatde: { name: 'Lò bánh Hạt Dẻ', provinceCode: '79', district: 'Bình Thạnh', address: '21 Nguyễn Gia Trí, Phường 25, Bình Thạnh', phone: '0901 234 509', lat: 10.80410, lng: 106.71620, ratingBase: baseRating(4.8, 40) },
+  phoco: { name: 'Tiệm bánh Phố Cổ', provinceCode: '01', district: 'Hoàn Kiếm', address: '25 Hàng Bài, Phường Hoàn Kiếm', phone: '0901 234 511', lat: 21.02225, lng: 105.85260, ratingBase: baseRating(4.7, 21) },
+  hanthi: { name: 'Bếp Hàn Thị', provinceCode: '48', district: 'Hải Châu', address: '120 Bạch Đằng, Phường Hải Châu', lat: 16.07170, lng: 108.22440, ratingBase: baseRating(4.6, 14) },
+  chin: { name: 'Sạp trái cây Chín Mọng', provinceCode: '79', district: 'Phú Nhuận', address: 'Gian 52, chợ Phú Nhuận, Đường Thích Quảng Đức, Phường 3, Phú Nhuận', lat: 10.79949, lng: 106.68014, ratingBase: baseRating(4.5, 18) },
 };
 
 const BAGS = [
+  { id: 'b13', storeId: 'phoco', category: 'bakery', name: 'Túi bánh mì & bánh ngọt phố cổ', description: 'Bánh mì que, bánh sừng trâu, bánh bông lan trứng muối còn lại trong ngày.', allergens: 'Gluten, trứng, sữa.', originalPrice: 140000, price: 45000, pickupFrom: '19:30', pickupTo: '21:30', qty: 3, openAt: null, soldToday: 2 },
+  { id: 'b14', storeId: 'hanthi', category: 'meal', name: 'Túi cơm gà & món miền Trung', description: 'Hai phần cơm gà xé hoặc mì Quảng cùng rau, nước dùng đóng hộp riêng.', allergens: 'Có thể có tôm, đậu phộng, nước mắm.', originalPrice: 150000, price: 49000, pickupFrom: '19:00', pickupTo: '21:00', qty: 2, openAt: null, soldToday: 1 },
   { id: 'b1', storeId: 'may', category: 'bakery', name: 'Túi bánh ngọt cuối ngày', description: 'Khoảng 4–6 món: bánh su kem, bông lan, tart trứng, bánh mì ngọt còn lại trong ngày.', allergens: 'Có gluten, trứng, sữa; có thể lẫn hạt.', originalPrice: 150000, price: 49000, pickupFrom: '19:30', pickupTo: '21:00', qty: 4, openAt: null, soldToday: 6 },
   { id: 'b11', storeId: 'may', category: 'bakery', name: 'Túi bánh mì & bánh mặn', description: 'Bánh mì nguyên cám, bánh mì bơ tỏi, pateso hoặc bánh sừng bò mặn.', allergens: 'Gluten, trứng, sữa, thịt heo.', originalPrice: 120000, price: 39000, pickupFrom: '19:30', pickupTo: '21:00', qty: 2, openAt: null, soldToday: 3 },
   { id: 'b12', storeId: 'may', category: 'bakery', name: 'Túi bánh kem lát', description: 'Bánh kem lát, mousse trái cây, tiramisu cắt miếng.', allergens: 'Sữa, trứng, gluten; tiramisu có thể có rượu rum.', originalPrice: 180000, price: 59000, pickupFrom: '20:30', pickupTo: '21:30', qty: 3, openAt: '20:00', soldToday: 0 },
@@ -162,6 +165,7 @@ export function createSeedState() {
       Object.keys(STORES).map((id) => [id, { days: id === 'hatde' ? [1, 1, 1, 1, 1, 1, 0] : [1, 1, 1, 1, 1, 1, 1], openTime: '19:00' }]),
     ),
     unseenOrders: { may: 1 },
+    storeEdits: {}, // chủ quán cập nhật địa chỉ / tỉnh-thành / tọa độ trong MyStore
     notices: [],
     // Trạng thái đơn đã được ghi nhận vào trung tâm thông báo, và các khóa thông báo đã phát (chống trùng).
     orderStatusLog: Object.fromEntries(ORDERS.map((o) => [o.id, o.status])),

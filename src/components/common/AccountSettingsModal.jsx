@@ -13,7 +13,7 @@ import { LEGAL_LINKS } from '../../utils/legal.js';
 import LegalLinks from './LegalLinks.jsx';
 
 const LOCATION_TEXT = {
-  default: 'Chưa bật · đang dùng vị trí mặc định (Quận 1)',
+  default: 'Chưa bật · đang dùng vị trí trung tâm khu vực bạn chọn',
   locating: 'Đang lấy vị trí…',
   gps: 'Đang dùng vị trí thật của bạn',
   denied: 'Đã từ chối · bật lại trong Cài đặt của máy',

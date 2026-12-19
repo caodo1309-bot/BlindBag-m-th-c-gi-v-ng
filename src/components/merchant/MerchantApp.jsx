@@ -2,19 +2,21 @@ import { BellRing } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { STORES } from '../../data/mockData.js';
 import { formatNumber } from '../../utils/timeAndFormat.js';
-import { selectStoreRating, selectStoreSummary } from '../../store/selectors.js';
+import { selectStore, selectStoreRating, selectStoreSummary } from '../../store/selectors.js';
 import Container from '../common/Container.jsx';
+import { formatStoreAddress } from '../../utils/address.js';
 import ReviewsPanel from './ReviewsPanel.jsx';
 import RevenueCommissionCard from './RevenueCommissionCard.jsx';
 import DailyInventoryPanel from './DailyInventoryPanel.jsx';
 import PendingOrders from './PendingOrders.jsx';
 import WeeklySchedulePanel from './WeeklySchedulePanel.jsx';
 import MerchantWalletPanel from './MerchantWalletPanel.jsx';
+import StoreLocationSettings from './StoreLocationSettings.jsx';
 
 export default function MerchantApp() {
   const { state, actions } = useBlindBagStore();
   const storeId = state.ui.merchantStoreId;
-  const store = STORES[storeId];
+  const store = selectStore(state, storeId);
   const summary = selectStoreSummary(state, storeId);
   const unseen = state.unseenOrders[storeId] || 0;
   const rating = selectStoreRating(state, storeId);
@@ -29,7 +31,7 @@ export default function MerchantApp() {
               {Object.entries(STORES).map(([id, s]) => <option key={id} value={id}>{s.name}</option>)}
             </select>
           </label>
-          <p className="text-white/90">{store.address} · ★ {formatNumber(rating.avg)} ({rating.count} lượt)</p>
+          <p className="text-white/90">{formatStoreAddress(store)} · ★ {formatNumber(rating.avg)} ({rating.count} lượt)</p>
         </div>
 
         {unseen > 0 && (
@@ -50,6 +52,7 @@ export default function MerchantApp() {
           <PendingOrders storeId={storeId} />
           <ReviewsPanel storeId={storeId} />
           <WeeklySchedulePanel storeId={storeId} />
+          <StoreLocationSettings key={storeId} storeId={storeId} />
         </aside>
       </Container>
 

@@ -9,7 +9,7 @@ export default function HeroSection({ live }) {
       <div className="container-app grid items-center gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <div>
           <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold">
-            <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" />BlindBag – Ẩm thực giờ vàng · TP.HCM
+            <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" />BlindBag – Ẩm thực giờ vàng · Khắp Việt Nam
           </p>
           <h1 id="lp-hero-title" className="text-[clamp(32px,5.2vw,54px)] font-extrabold leading-[1.06] tracking-tight">Săn túi bất ngờ cuối ngày, giá giờ vàng, cùng giải cứu thực phẩm</h1>
           <p className="mt-4 max-w-[60ch] text-lg text-white/90">

@@ -6,19 +6,43 @@ import { bagStatus, STATUS_RANK } from '../utils/bagStatus.js';
 export const findBag = (state, id) => state.bags.find((b) => b.id === id);
 
 /**
- * Túi khớp bộ lọc, kèm `distanceKm` (đường chim bay) tính từ `origin` = vị trí người dùng
- * (hoặc trung tâm Quận 1 nếu chưa có GPS). Sắp xếp: còn túi → sắp mở → hết túi…, rồi gần trước.
+ * Thông tin cửa hàng hiện hành: dữ liệu gốc + phần chủ quán đã sửa trong MyStore (địa chỉ, tọa độ, tỉnh/thành).
+ * Luôn đọc cửa hàng qua hàm này ở những chỗ dùng địa chỉ / tọa độ.
  */
-export function selectFilteredBags(state, origin = DEFAULT_LOCATION) {
+export const selectStore = (state, storeId) => {
+  const base = STORES[storeId];
+  const edit = state.storeEdits?.[storeId];
+  return edit ? { ...base, ...edit } : base;
+};
+
+/** Tất cả cửa hàng (đã áp dụng chỉnh sửa), dạng [id, store]. */
+export const selectAllStores = (state) => Object.keys(STORES).map((id) => [id, selectStore(state, id)]);
+
+/** Số cửa hàng theo mã tỉnh/thành — để bộ chọn khu vực ghi "3 quán" / "Sắp có". */
+export function selectStoreCountByProvince(state) {
+  const out = {};
+  for (const [, st] of selectAllStores(state)) out[st.provinceCode] = (out[st.provinceCode] || 0) + 1;
+  return out;
+}
+
+/**
+ * Túi khớp bộ lọc, kèm `distanceKm` (đường chim bay) tính từ `origin` = vị trí người dùng
+ * (hoặc trung tâm tỉnh/thành đang chọn nếu chưa có GPS). Sắp xếp: còn túi → sắp mở → hết túi…, rồi gần trước.
+ * `area` (từ resolveArea, không bắt buộc): 'near' → chỉ quán trong bán kính; 'province' → đúng tỉnh (+ khu vực).
+ * Đây là bản chạy trên trình duyệt của RPC get_nearby_bags (supabase/schema_nationwide.sql).
+ */
+export function selectFilteredBags(state, origin = DEFAULT_LOCATION, area = null) {
   const { district, category, status, query, window: pickupWindow = 'all' } = state.ui;
   const q = normalizeVi(query.trim());
   return state.bags
     .map((bag) => {
-      const store = STORES[bag.storeId];
+      const store = selectStore(state, bag.storeId);
       return { bag, store, status: bagStatus(bag, state), distanceKm: haversineKm(origin, store) };
     })
-    .filter(({ bag, store, status: st }) => {
-      if (district !== 'all' && store.district !== district) return false;
+    .filter(({ bag, store, status: st, distanceKm }) => {
+      if (area?.kind === 'near' && distanceKm > area.radiusKm) return false;
+      if (area?.kind === 'province' && (store.provinceCode !== area.provinceCode || (area.area && store.district !== area.area))) return false;
+      if (!area && district !== 'all' && store.district !== district) return false;
       if (category !== 'all' && bag.category !== category) return false;
       if (status !== 'all' && st !== status) return false;
       if (!matchesWindow(bag, pickupWindow)) return false;

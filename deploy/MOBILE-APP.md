@@ -122,7 +122,7 @@ npx @capacitor/assets generate --iconBackgroundColor '#0F5132' --splashBackgroun
 
 ## Backend cần có trước khi nộp lên cửa hàng
 
-1. Chạy `supabase/wallet_schema.sql` rồi `supabase/account_deletion_rpc.sql` trong SQL Editor của Supabase.
+1. Chạy `supabase/wallet_schema.sql` → `supabase/account_deletion_rpc.sql` → `supabase/schema_nationwide.sql` trong SQL Editor của Supabase.
 2. Trong file `.env` lúc build app: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (khóa công khai, được RLS bảo vệ).
    **Không bao giờ** đặt service_role key, khóa MoMo/PayOS vào `.env` của app.
 3. Nhắc 15 phút trước giờ hết nhận túi: một Edge Function chạy theo lịch (pg_cron mỗi phút) tìm đơn

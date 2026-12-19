@@ -3,6 +3,7 @@ import { noticeKey, pickupExpiredNotice, pickupSoonNotice, statusNotice } from '
 import { formatVnd, fromMinutes, realNowSec, realTime, simTime, toMinutes } from '../utils/timeAndFormat.js';
 import { isScore } from '../utils/rating.js';
 import { bagStatus } from '../utils/bagStatus.js';
+import { sanitizeStoreEdits } from './persistence.js';
 import {
   CUSTOMER_WALLET, WALLET_LIMITS, cashoutCustomer, creditTopup, escrowOrder, getAccount, payOrderWithWallet, refundOrderMoney,
   requestPayout, reviewPayout, settleOrder, splitAmount,
@@ -116,6 +117,13 @@ export function blindBagReducer(state, action) {
       o.status = 'done';
       o.closedAt = now();
       if (!settleOrder(s, o, 'pickup', stamp()).ok) return state;
+      break;
+    }
+    case 'STORE_UPDATE_LOCATION': {
+      // Chủ quán cập nhật địa chỉ toàn quốc (tỉnh/thành → khu vực → phường/xã → số nhà) + tọa độ ghim.
+      const clean = sanitizeStoreEdits({ [action.storeId]: action.location })[action.storeId];
+      if (!clean) return state;
+      s.storeEdits = { ...(s.storeEdits ?? {}), [action.storeId]: clean };
       break;
     }
     case 'SET_PICKUP_METHOD': {

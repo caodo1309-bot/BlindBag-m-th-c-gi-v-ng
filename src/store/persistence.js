@@ -2,7 +2,9 @@
 // Mọi thao tác đều bọc try/catch: storage trống, JSON hỏng, sai cấu trúc hay bị trình duyệt chặn
 // đều quay về dữ liệu mẫu, app không bao giờ crash vì storage.
 
-import { PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, createSeedState } from '../data/mockData.js';
+import { PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, STORES, createSeedState } from '../data/mockData.js';
+import { PROVINCE_BY_CODE } from '../data/vietnamLocations.js';
+import { isVnCoord } from '../utils/address.js';
 import { normalizeRange, normalizeTime, resumeTime, simTime } from '../utils/timeAndFormat.js';
 import { isScore } from '../utils/rating.js';
 import { buildWalletForOrders } from './walletLedger.js';
@@ -16,6 +18,7 @@ const PERSISTED_KEYS = [
   'bags', 'orders', 'reviews', 'schedules', 'commissionRate', // dữ liệu nghiệp vụ
   'clock', 'time', 'orderSeq', 'noticeSeq', 'unseenOrders', // đồng hồ & bộ đếm
   'notices', 'notifiedKeys', 'orderStatusLog', // trung tâm thông báo + chống trùng
+  'storeEdits', // địa chỉ / tỉnh-thành / tọa độ chủ quán đã cập nhật trong MyStore
   'wallet', // Ví BlindBag: số dư, sổ cái bất biến, tài khoản ngân hàng & lệnh rút của quán
   'ui', // chế độ, tab, bộ lọc đang chọn
 ];
@@ -50,6 +53,18 @@ export function migrateData(d) {
       return { ...o, pickupFrom: range.from, pickupTo: range.to };
     });
   }
+  // Bản trước khi mở rộng toàn quốc: thêm suất túi + lịch bán của cửa hàng mới (giữ nguyên dữ liệu cũ).
+  if (Array.isArray(out.bags) && isObj(d.schedules)) {
+    const seed = createSeedState();
+    const haveStores = new Set(Object.keys(d.schedules));
+    const newStores = Object.keys(STORES).filter((id) => !haveStores.has(id));
+    if (newStores.length) {
+      out.schedules = { ...d.schedules, ...Object.fromEntries(newStores.map((id) => [id, seed.schedules[id]])) };
+      const haveBags = new Set(out.bags.filter(isObj).map((b) => b.id));
+      out.bags = [...seed.bags.filter((b) => newStores.includes(b.storeId) && !haveBags.has(b.id)), ...out.bags];
+    }
+  }
+  out.storeEdits = sanitizeStoreEdits(d.storeEdits);
   out.reviews = sanitizeReviews(d.reviews, out.orders);
   // Đồng hồ: bản cũ chỉ có `clock` (phút) → tạo đồng hồ mô phỏng bắt đầu từ phút đó.
   const t = d.time;
@@ -80,6 +95,26 @@ export function migrateData(d) {
     const { openBagId: _transient, ...ui } = out.ui; // mở chi tiết túi chỉ là lệnh một lần, không khôi phục sau F5
     out.ui = ui;
     if ('view' in ui && ui.view !== 'landing' && ui.view !== 'app') out.ui.view = 'landing';
+  }
+  return out;
+}
+
+/** Chỉnh sửa địa chỉ cửa hàng: chỉ giữ cửa hàng có thật, tỉnh/thành hợp lệ, tọa độ trong lãnh thổ Việt Nam. */
+export function sanitizeStoreEdits(edits) {
+  if (!isObj(edits)) return {};
+  const out = {};
+  for (const [id, e] of Object.entries(edits)) {
+    if (!STORES[id] || !isObj(e) || !PROVINCE_BY_CODE[e.provinceCode]) continue;
+    if (!isVnCoord(e.lat, e.lng) || typeof e.address !== 'string' || !e.address.trim()) continue;
+    out[id] = {
+      provinceCode: e.provinceCode,
+      district: typeof e.district === 'string' ? e.district.slice(0, 60) : '',
+      ward: typeof e.ward === 'string' ? e.ward.slice(0, 80) : '',
+      street: typeof e.street === 'string' ? e.street.slice(0, 160) : '',
+      address: e.address.slice(0, 260),
+      lat: e.lat,
+      lng: e.lng,
+    };
   }
   return out;
 }

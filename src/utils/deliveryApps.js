@@ -2,6 +2,7 @@
 // của họ (tự trả phí ship), BlindBag chỉ chuẩn bị sẵn thông tin để dán vào và mở nhanh app/bản đồ.
 import { directionsUrl, fromMinutes, toMinutes } from './timeAndFormat.js';
 import { isNative } from './platform.js';
+import { formatStoreAddress } from './address.js';
 
 /** Tài xế cần đến quán trước giờ hết nhận ít nhất chừng này phút (thời gian xe chạy tới + xếp hàng tại quầy). */
 export const SHIPPER_BUFFER_MIN = 20;
@@ -30,8 +31,8 @@ const isAndroid = () => /Android/i.test(ua());
 const isIOS = () => /iPhone|iPad|iPod/i.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
 export const isMobileDevice = () => isNative() || isAndroid() || isIOS();
 
-/** Địa chỉ đầy đủ để tài xế tìm đúng quán (dữ liệu quán ghi tới quận/phường, thêm thành phố). */
-export const fullAddress = (store) => (/(TP\.?\s*HCM|Hồ Chí Minh)/i.test(store.address) ? store.address : `${store.address}, TP. Hồ Chí Minh`);
+/** Địa chỉ đầy đủ để tài xế tìm đúng quán: số nhà/đường, phường/xã, khu vực + tỉnh/thành. */
+export const fullAddress = (store) => formatStoreAddress(store);
 
 /** Link Google Maps ghim đúng vị trí quán — dán cho tài xế (miễn phí, không cần API key). */
 export const placeUrl = (store) => `https://www.google.com/maps/search/?api=1&query=${store.lat},${store.lng}`;
