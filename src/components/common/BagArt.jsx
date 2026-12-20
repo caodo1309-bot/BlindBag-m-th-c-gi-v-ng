@@ -29,6 +29,24 @@ const PEEK = {
       <path d="M106 44c-2-14 4-24 10-28" stroke="#16A34A" strokeWidth="5" strokeLinecap="round" fill="none" />
     </>
   ),
+  grocery: (
+    <>
+      <rect x="56" y="28" width="30" height="18" rx="3" fill="#fff" />
+      <path d="M61 36c5-6 14-6 20 0-6 5-14 5-20 0z" fill="#F87171" />
+      <path d="M88 10h16v36H88z" fill="#E0F2FE" />
+      <path d="M88 10l8-6 8 6z" fill="#0EA5E9" />
+      <path d="M91 22h10" stroke="#0EA5E9" strokeWidth="3" />
+    </>
+  ),
+  mixed: (
+    <>
+      <path d="M54 44c4-12 26-12 30 0-5-3-10-4-15-4s-10 1-15 4z" fill="#E7A953" />
+      <circle cx="96" cy="34" r="10" fill="#DC2626" />
+      <path d="M96 24c2-6 8-7 11-6-1 5-6 7-11 6z" fill="#16A34A" />
+      <rect x="74" y="14" width="12" height="30" rx="3" fill="#fff" />
+      <rect x="73" y="11" width="14" height="5" rx="2" fill="#6B3E26" />
+    </>
+  ),
 };
 
 export default function BagArt({ category, className = '' }) {

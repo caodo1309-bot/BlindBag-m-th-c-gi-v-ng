@@ -7,13 +7,16 @@
 //   #app-orders         → Demo · Khách hàng · Đơn của tôi
 //   #app-impact         → Demo · Khách hàng · Tác động của tôi
 //   #app-wallet         → Demo · Khách hàng · Ví BlindBag
-//   #app-merchant       → Demo · Cửa hàng (MyStore)
+//   #app-merchant       → Demo · Cửa hàng (MyStore) · Hôm nay
+//   #app-merchant-products / -orders / -settings → MyStore · Sản phẩm & Giá / Đơn hàng tại quầy / Ví & Cài đặt quán
 //
 // Link cũ vẫn chạy: #cua-hang, #mystore, #kham-pha, #khach-hang, #don-cua-toi, #tac-dong,
 // và dạng query ?mode=customer|merchant&tab=explore|orders|impact (app.html cũ chuyển hướng về đây).
 
 export const VIEWS = ['landing', 'app'];
 const TABS = ['explore', 'orders', 'wallet', 'impact'];
+export const MERCHANT_TABS = ['today', 'products', 'orders', 'settings'];
+const MERCHANT_HASH = { today: '#app-merchant', products: '#app-merchant-products', orders: '#app-merchant-orders', settings: '#app-merchant-settings' };
 
 /** id các mục trên landing: hash trùng một trong các id này vẫn là góc nhìn landing. */
 export const LANDING_SECTIONS = ['danh-muc', 'ten-goi', 'cach-hoat-dong', 'tui-dang-ban', 'nguoi-san-tui', 'danh-cho-cua-hang', 'dang-ky-cua-hang', 'cau-hoi'];
@@ -24,10 +27,13 @@ const HASH_ROUTES = {
   'app-orders': { view: 'app', mode: 'customer', tab: 'orders' },
   'app-impact': { view: 'app', mode: 'customer', tab: 'impact' },
   'app-wallet': { view: 'app', mode: 'customer', tab: 'wallet' },
-  'app-merchant': { view: 'app', mode: 'merchant' },
+  'app-merchant': { view: 'app', mode: 'merchant', merchantTab: 'today' },
+  'app-merchant-products': { view: 'app', mode: 'merchant', merchantTab: 'products' },
+  'app-merchant-orders': { view: 'app', mode: 'merchant', merchantTab: 'orders' },
+  'app-merchant-settings': { view: 'app', mode: 'merchant', merchantTab: 'settings' },
   // tương thích link của bản trước
-  'cua-hang': { view: 'app', mode: 'merchant' },
-  mystore: { view: 'app', mode: 'merchant' },
+  'cua-hang': { view: 'app', mode: 'merchant', merchantTab: 'today' },
+  mystore: { view: 'app', mode: 'merchant', merchantTab: 'today' },
   'khach-hang': { view: 'app', mode: 'customer', tab: 'explore' },
   'kham-pha': { view: 'app', mode: 'customer', tab: 'explore' },
   'don-cua-toi': { view: 'app', mode: 'customer', tab: 'orders' },
@@ -61,7 +67,7 @@ export function parseLocation(loc = window.location) {
 /** Hash chuẩn tương ứng với state hiện tại. */
 export function hashFor(ui) {
   if (ui.view !== 'app') return '#landing';
-  if (ui.mode === 'merchant') return '#app-merchant';
+  if (ui.mode === 'merchant') return MERCHANT_HASH[ui.merchantTab] ?? '#app-merchant';
   return { orders: '#app-orders', impact: '#app-impact', wallet: '#app-wallet' }[ui.tab] ?? '#app';
 }
 

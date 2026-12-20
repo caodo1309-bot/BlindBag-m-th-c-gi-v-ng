@@ -4,6 +4,8 @@ const STYLES = {
   upcoming: 'bg-slate-900 text-white',
   sold_out: 'bg-slate-600 text-white',
   closed: 'bg-slate-600 text-white',
+  ended: 'bg-slate-600 text-white',
+  hidden: 'bg-slate-600 text-white',
 };
 
 

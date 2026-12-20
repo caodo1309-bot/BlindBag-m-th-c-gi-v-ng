@@ -50,7 +50,8 @@ function createActions(dispatch, uiRef) {
     // ---- đồng hồ mô phỏng (bảng kiểm thử thời gian) ----
     setSimTime: (sec) => dispatch({ type: 'SET_TIME', mode: 'sim', sec: Math.max(0, sec), ms: Date.now() }),
     switchToRealTime: () => dispatch({ type: 'SET_TIME', mode: 'real' }),
-    clockTick: (minute, sec, ms) => dispatch({ type: 'TICK', minute, sec, ms }),
+    clockTick: (minute, sec, ms, date) => dispatch({ type: 'TICK', minute, sec, ms, date }),
+    startNewDay: () => dispatch({ type: 'NEW_DAY' }),
     pickupAlert: (orderId, kind, remaining) => dispatch({ type: 'PICKUP_ALERT', orderId, kind, remaining }),
 
     // ---- Khách hàng ----
@@ -70,6 +71,11 @@ function createActions(dispatch, uiRef) {
     setOpenTime: (storeId, time) => dispatch({ type: 'SET_OPEN_TIME', storeId, time }),
     setCommission: (rate) => dispatch({ type: 'SET_COMMISSION', rate }),
     markOrdersSeen: (storeId) => dispatch({ type: 'MARK_SEEN', storeId }),
+    /** Tạo mới (bagId = null, kể cả nhân bản) hoặc lưu chỉnh sửa túi từ BagFormModal. */
+    saveBag: (storeId, bagId, form) => dispatch({ type: 'BAG_SAVE', storeId, bagId, form }),
+    setBagActive: (bagId, active) => dispatch({ type: 'BAG_SET_ACTIVE', bagId, active }),
+    /** Thông tin liên hệ của quán (số điện thoại hiển thị cho khách / tài xế). */
+    updateStoreContact: (storeId, contact) => dispatch({ type: 'STORE_UPDATE_CONTACT', storeId, contact }),
 
     // ---- Ví BlindBag (component dùng qua hook useWallet: có loading, chống lặp và báo lỗi thân thiện) ----
     walletTopup: (amount, ref) => dispatch({ type: 'WALLET_TOPUP', amount, ref }),

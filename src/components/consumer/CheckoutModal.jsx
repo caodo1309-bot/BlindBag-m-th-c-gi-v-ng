@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { AlertTriangle, Clock, Info, Loader2, Lock, MapPin, QrCode, Smartphone, Wallet, X, Zap } from 'lucide-react';
 import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { useWallet } from '../../hooks/useWallet.js';
-import { CHECKOUT_PAYMENTS, REVIEW_CRITERIA } from '../../data/mockData.js';
+import { ALLERGEN_LABEL, CHECKOUT_PAYMENTS, REVIEW_CRITERIA } from '../../data/mockData.js';
 import { WALLET_LIMITS, WALLET_SCOPE_NOTE } from '../../store/walletLedger.js';
 import { newIdempotencyKey } from '../../utils/walletErrors.js';
 import { formatDistance, formatNumber, formatVnd, haversineKm } from '../../utils/timeAndFormat.js';
@@ -11,7 +11,7 @@ import { bagStatus, statusText } from '../../utils/bagStatus.js';
 import { findBag, selectStore, selectStoreRating } from '../../store/selectors.js';
 import RatingInline from '../common/RatingInline.jsx';
 import { useModal } from '../../hooks/useModal.js';
-import BagArt from '../common/BagArt.jsx';
+import BagImage from '../common/BagImage.jsx';
 import Stepper from '../common/Stepper.jsx';
 import DirectionsLink from './DirectionsLink.jsx';
 import TopUpSheet from './TopUpSheet.jsx';
@@ -68,7 +68,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
       <div className="absolute inset-0 bg-slate-900/55" onClick={onClose} aria-hidden="true" />
       <section role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="absolute inset-x-0 bottom-0 max-h-[92%] overflow-y-auto rounded-t-3xl bg-surface shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[460px] md:rounded-l-3xl md:rounded-tr-none">
         <div className={`relative aspect-[2/1] cat-${bag.category}`}>
-          <BagArt category={bag.category} className="h-full w-full" />
+          <BagImage image={bag.image} category={bag.category} alt={`Ảnh minh họa ${bag.name}`} />
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Đóng" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white text-slate-900 shadow">
             <X size={22} />
           </button>
@@ -114,7 +114,12 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
 
           <div className="rounded-xl bg-accent-soft px-4 py-3">
             <h3 className="flex items-center gap-2 font-bold text-accent-text"><AlertTriangle size={18} aria-hidden="true" />Lưu ý dị ứng</h3>
-            <p>{bag.allergens} Hỏi nhân viên khi nhận túi nếu bạn dị ứng nặng.</p>
+            {bag.allergenTags?.length > 0 && (
+              <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Tag dị ứng và chế độ ăn">
+                {bag.allergenTags.map((t) => <li key={t} className="rounded-full bg-surface px-2.5 py-1 text-[13px] font-semibold">{ALLERGEN_LABEL[t]}</li>)}
+              </ul>
+            )}
+            <p className="mt-1.5">{bag.allergens || (bag.allergenTags?.length ? '' : 'Quán chưa ghi chú dị ứng.')} Hỏi nhân viên khi nhận túi nếu bạn dị ứng nặng.</p>
           </div>
 
           <div>
@@ -198,6 +203,7 @@ export default function CheckoutModal({ bagId, onClose, onBooked }) {
               {status === 'upcoming' && `Mở bán lúc ${bag.openAt}. Chưa thể thanh toán trước giờ mở bán.`}
               {status === 'sold_out' && 'Đã hết túi hôm nay. Bật “Nhắc khi có lại” ở thẻ túi để được báo.'}
               {status === 'closed' && 'Quán nghỉ bán hôm nay theo lịch.'}
+              {status === 'hidden' && 'Quán đang tạm ngừng bán túi này.'}
               {status === 'ended' && `Đã qua khung nhận ${bag.pickupFrom} – ${bag.pickupTo} hôm nay nên không thể đặt thêm.`}
             </p>
           )}

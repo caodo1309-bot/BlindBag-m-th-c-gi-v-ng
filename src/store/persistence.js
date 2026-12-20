@@ -2,7 +2,8 @@
 // Mọi thao tác đều bọc try/catch: storage trống, JSON hỏng, sai cấu trúc hay bị trình duyệt chặn
 // đều quay về dữ liệu mẫu, app không bao giờ crash vì storage.
 
-import { PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, STORES, createSeedState } from '../data/mockData.js';
+import { ALLERGEN_TAGS, BAG_CATEGORY_IDS, PICKUP_WINDOWS, REVIEW_CRITERIA, REVIEW_TAGS, STORES, createSeedState, withBagDefaults } from '../data/mockData.js';
+import { BAG_LIMITS, isValidBagImage } from '../utils/bagForm.js';
 import { PROVINCE_BY_CODE } from '../data/vietnamLocations.js';
 import { isVnCoord } from '../utils/address.js';
 import { normalizeRange, normalizeTime, resumeTime, simTime } from '../utils/timeAndFormat.js';
@@ -18,6 +19,7 @@ const PERSISTED_KEYS = [
   'bags', 'orders', 'reviews', 'schedules', 'commissionRate', // dữ liệu nghiệp vụ
   'clock', 'time', 'orderSeq', 'noticeSeq', 'unseenOrders', // đồng hồ & bộ đếm
   'notices', 'notifiedKeys', 'orderStatusLog', // trung tâm thông báo + chống trùng
+  'bagSeq', 'businessDate', // mã túi mới do quán tạo + ngày kinh doanh (đặt lại túi lặp lại mỗi ngày)
   'storeEdits', // địa chỉ / tỉnh-thành / tọa độ chủ quán đã cập nhật trong MyStore
   'wallet', // Ví BlindBag: số dư, sổ cái bất biến, tài khoản ngân hàng & lệnh rút của quán
   'ui', // chế độ, tab, bộ lọc đang chọn
@@ -41,7 +43,7 @@ export function migrateData(d) {
       if (!isObj(b)) return b;
       const seed = seedBags[b.id];
       const range = normalizeRange(b.pickupFrom, b.pickupTo, seed ? { from: seed.pickupFrom, to: seed.pickupTo } : undefined);
-      return { ...b, pickupFrom: range.from, pickupTo: range.to, openAt: b.openAt == null ? null : normalizeTime(b.openAt) };
+      return sanitizeBag({ ...withBagDefaults(b), pickupFrom: range.from, pickupTo: range.to, openAt: b.openAt == null ? null : normalizeTime(b.openAt) });
     });
   }
   if (Array.isArray(d.orders)) {
@@ -65,6 +67,8 @@ export function migrateData(d) {
     }
   }
   out.storeEdits = sanitizeStoreEdits(d.storeEdits);
+  out.bagSeq = Number.isInteger(d.bagSeq) && d.bagSeq >= 100 ? d.bagSeq : 100;
+  out.businessDate = typeof d.businessDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.businessDate) ? d.businessDate : null;
   out.reviews = sanitizeReviews(d.reviews, out.orders);
   // Đồng hồ: bản cũ chỉ có `clock` (phút) → tạo đồng hồ mô phỏng bắt đầu từ phút đó.
   const t = d.time;
@@ -90,6 +94,7 @@ export function migrateData(d) {
     }
   }
   if (isObj(out.ui) && !PICKUP_WINDOWS.some((w) => w.id === out.ui.window)) out.ui = { ...out.ui, window: 'all' };
+  if (isObj(out.ui) && !['today', 'products', 'orders', 'settings'].includes(out.ui.merchantTab)) out.ui = { ...out.ui, merchantTab: 'today' };
   // Góc nhìn (landing | app): dữ liệu bản cũ chưa có → để seed quyết định (landing); giá trị lạ → landing.
   if (isObj(out.ui)) {
     const { openBagId: _transient, ...ui } = out.ui; // mở chi tiết túi chỉ là lệnh một lần, không khôi phục sau F5
@@ -99,22 +104,57 @@ export function migrateData(d) {
   return out;
 }
 
-/** Chỉnh sửa địa chỉ cửa hàng: chỉ giữ cửa hàng có thật, tỉnh/thành hợp lệ, tọa độ trong lãnh thổ Việt Nam. */
+const TAG_IDS = new Set(ALLERGEN_TAGS.map((t) => t.id));
+const clip = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+
+/** Trường của form "Túi giờ vàng": giá trị lạ (sửa tay localStorage, bản cũ) → về mặc định an toàn. */
+function sanitizeBag(b) {
+  if (!isObj(b)) return b;
+  const out = { ...b };
+  if (!BAG_CATEGORY_IDS.includes(out.category)) out.category = 'mixed';
+  if (!isValidBagImage(out.image)) out.image = null;
+  out.allergenTags = Array.isArray(out.allergenTags) ? [...new Set(out.allergenTags.filter((t) => TAG_IDS.has(t)))] : [];
+  out.isActive = out.isActive !== false;
+  out.isRecurring = out.isRecurring !== false;
+  if (!Number.isInteger(out.dailyQty) || out.dailyQty < 1 || out.dailyQty > BAG_LIMITS.qtyMax) out.dailyQty = Math.min(BAG_LIMITS.qtyMax, Math.max(1, Number.isInteger(out.qty) ? out.qty : 1));
+  out.saleOpen = isTime(out.saleOpen) ? out.saleOpen : null;
+  out.description = clip(out.description, BAG_LIMITS.descMax);
+  out.allergens = clip(out.allergens, BAG_LIMITS.noteMax);
+  return out;
+}
+
+/** Số di động Việt Nam 10 số → dạng dễ đọc "0901 234 567"; không hợp lệ → null. */
+export function normalizeStorePhone(raw) {
+  const d = String(raw ?? '').replace(/[\s.-]/g, '').replace(/^\+?84/, '0');
+  if (!/^0[35789]\d{8}$/.test(d)) return null;
+  return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+}
+
+/**
+ * Chỉnh sửa thông tin cửa hàng trong MyStore: chỉ giữ cửa hàng có thật.
+ * - Địa chỉ (cả nhóm): tỉnh/thành hợp lệ, tọa độ trong lãnh thổ Việt Nam, có địa chỉ.
+ * - Số điện thoại liên hệ (tùy chọn): số di động Việt Nam.
+ */
 export function sanitizeStoreEdits(edits) {
   if (!isObj(edits)) return {};
   const out = {};
   for (const [id, e] of Object.entries(edits)) {
-    if (!STORES[id] || !isObj(e) || !PROVINCE_BY_CODE[e.provinceCode]) continue;
-    if (!isVnCoord(e.lat, e.lng) || typeof e.address !== 'string' || !e.address.trim()) continue;
-    out[id] = {
-      provinceCode: e.provinceCode,
-      district: typeof e.district === 'string' ? e.district.slice(0, 60) : '',
-      ward: typeof e.ward === 'string' ? e.ward.slice(0, 80) : '',
-      street: typeof e.street === 'string' ? e.street.slice(0, 160) : '',
-      address: e.address.slice(0, 260),
-      lat: e.lat,
-      lng: e.lng,
-    };
+    if (!STORES[id] || !isObj(e)) continue;
+    const clean = {};
+    if (PROVINCE_BY_CODE[e.provinceCode] && isVnCoord(e.lat, e.lng) && typeof e.address === 'string' && e.address.trim()) {
+      Object.assign(clean, {
+        provinceCode: e.provinceCode,
+        district: clip(e.district, 60),
+        ward: clip(e.ward, 80),
+        street: clip(e.street, 160),
+        address: e.address.slice(0, 260),
+        lat: e.lat,
+        lng: e.lng,
+      });
+    }
+    const phone = normalizeStorePhone(e.phone);
+    if (phone) clean.phone = phone;
+    if (Object.keys(clean).length) out[id] = clean;
   }
   return out;
 }

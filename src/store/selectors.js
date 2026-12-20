@@ -40,6 +40,7 @@ export function selectFilteredBags(state, origin = DEFAULT_LOCATION, area = null
       return { bag, store, status: bagStatus(bag, state), distanceKm: haversineKm(origin, store) };
     })
     .filter(({ bag, store, status: st, distanceKm }) => {
+      if (st === 'hidden') return false; // quán tạm tắt mở bán: khách không thấy
       if (area?.kind === 'near' && distanceKm > area.radiusKm) return false;
       if (area?.kind === 'province' && (store.provinceCode !== area.provinceCode || (area.area && store.district !== area.area))) return false;
       if (!area && district !== 'all' && store.district !== district) return false;
@@ -107,5 +108,6 @@ export function selectStoreRefunds(state, storeId) {
 export function selectLiveBags(state) {
   return state.bags
     .map((bag) => ({ bag, store: STORES[bag.storeId], status: bagStatus(bag, state) }))
+    .filter((x) => x.status !== 'hidden')
     .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || discountPercent(b.bag) - discountPercent(a.bag));
 }

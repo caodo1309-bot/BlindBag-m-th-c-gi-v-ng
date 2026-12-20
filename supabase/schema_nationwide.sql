@@ -95,11 +95,13 @@ drop trigger if exists stores_fill_province on public.stores;
 create trigger stores_fill_province before insert or update of province_code on public.stores
   for each row execute function public._fill_province_name();
 
--- ---------- 3. Loại túi (khớp bộ lọc ở màn Khám phá) ----------
+-- ---------- 3. Loại túi (khớp bộ lọc ở màn Khám phá + BAG_CATEGORY_IDS ở src/data/mockData.js) ----------
+-- Bánh ngọt · Cà phê & Đồ uống · Cơm & Món Việt · Trái cây & Rau củ · Đồ tươi sống siêu thị · Tổng hợp
+create or replace function public._is_bag_category(p text) returns boolean
+language sql immutable parallel safe as $$ select p in ('bakery', 'drink', 'meal', 'fresh', 'grocery', 'mixed') $$;
 alter table public.bags add column if not exists category text not null default 'meal';
-do $$ begin
-  alter table public.bags add constraint bags_category_chk check (category in ('bakery', 'drink', 'meal', 'fresh'));
-exception when duplicate_object then null; end $$;
+alter table public.bags drop constraint if exists bags_category_chk;
+alter table public.bags add constraint bags_category_chk check (public._is_bag_category(category));
 -- Chỉ các túi còn bán mới được get_nearby_bags quét → chỉ mục bộ phận nhỏ gọn.
 create index if not exists bags_store_live_idx on public.bags (store_id, pickup_end) where is_active and quantity > 0;
 
@@ -107,7 +109,7 @@ create index if not exists bags_store_live_idx on public.bags (store_id, pickup_
 create table if not exists public.merchant_applications (
   id              uuid primary key default gen_random_uuid(),
   store_name      text not null check (char_length(store_name) between 2 and 120),
-  category        text not null check (category in ('bakery', 'drink', 'meal', 'fresh')),
+  category        text not null check (public._is_bag_category(category)),
   contact_name    text not null check (char_length(contact_name) between 2 and 80),
   phone           text not null check (phone ~ '^0[35789][0-9]{8}$'),
   province_code   text not null references public.vn_provinces (code),
@@ -123,6 +125,9 @@ create table if not exists public.merchant_applications (
   created_at      timestamptz not null default now(),
   check ((lat is null and lng is null) or (lat between 8 and 23.5 and lng between 102 and 117.5))
 );
+-- Bảng tạo từ bản trước (4 danh mục) → nới ràng buộc theo danh sách mới.
+alter table public.merchant_applications drop constraint if exists merchant_applications_category_check;
+alter table public.merchant_applications add constraint merchant_applications_category_check check (public._is_bag_category(category));
 create index if not exists merchant_apps_province_idx on public.merchant_applications (province_code, status);
 create index if not exists merchant_apps_phone_idx    on public.merchant_applications (phone, created_at desc);
 drop trigger if exists merchant_apps_fill_province on public.merchant_applications;
@@ -228,7 +233,7 @@ begin
   if v_prov is not null and not exists (select 1 from public.vn_provinces where code = v_prov) then
     perform public._raise('INVALID_PROVINCE');
   end if;
-  if v_cat is not null and v_cat not in ('bakery', 'drink', 'meal', 'fresh') then perform public._raise('INVALID_CATEGORY'); end if;
+  if v_cat is not null and not public._is_bag_category(v_cat) then perform public._raise('INVALID_CATEGORY'); end if;
   if v_slot is not null then
     case v_slot
       when 'afternoon' then v_from := '16:00'; v_to := '18:00';
@@ -331,6 +336,7 @@ end $$;
 revoke execute on function public._fill_province_name() from public, anon, authenticated;
 revoke execute on function public._haversine_km(double precision, double precision, double precision, double precision) from public;
 grant  execute on function public._haversine_km(double precision, double precision, double precision, double precision) to anon, authenticated;
+grant  execute on function public._is_bag_category(text) to anon, authenticated;
 revoke execute on function
   public.get_nearby_bags(double precision, double precision, double precision, text, text, text, text, integer, integer),
   public.join_area_waitlist(text, text, double precision, double precision, text),

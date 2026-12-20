@@ -13,7 +13,7 @@ const ClockContext = createContext(0);
  */
 export function ClockProvider({ children }) {
   const { state, actions } = useBlindBagStore();
-  const { time, clock, orders, notifiedKeys } = state;
+  const { time, clock, orders, notifiedKeys, businessDate } = state;
   const { clockTick, pickupAlert } = actions;
   const [now, setNow] = useState(() => nowSec(time));
 
@@ -30,8 +30,11 @@ export function ClockProvider({ children }) {
     const ms = Date.now();
     const fresh = nowSec(time, ms);
     const minute = Math.floor(fresh / 60);
-    if (minute !== clock) clockTick(minute, fresh, ms);
-  }, [now, time, clock, clockTick]);
+    // Ngày kinh doanh theo lịch của máy: sang ngày mới → túi "Lặp lại mỗi ngày" tự về số lượng mặc định.
+    const d = new Date(ms);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (minute !== clock || date !== businessDate) clockTick(minute, fresh, ms, date);
+  }, [now, time, clock, businessDate, clockTick]);
 
   // Khóa đã phát được kiểm tra trước khi báo, reducer kiểm tra lần nữa → không bao giờ trùng.
   const sent = useMemo(() => new Set(notifiedKeys), [notifiedKeys]);

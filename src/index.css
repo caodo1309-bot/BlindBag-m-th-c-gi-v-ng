@@ -74,6 +74,11 @@
 .cat-drink { background: light-dark(#EADBCB, #3D2C20); }
 .cat-meal { background: light-dark(#FFE1C7, #47260F); }
 .cat-fresh { background: light-dark(#D3F3E2, #12392A); }
+.cat-grocery { background: light-dark(#DCEEFB, #0F2F45); }
+.cat-mixed { background: light-dark(#EDE4FB, #2E2245); }
+/* Ảnh mẫu túi (BagFormModal → "Chọn ảnh mẫu"): 3 tông nền cho mỗi danh mục. */
+.tone-b { background: linear-gradient(135deg, light-dark(#FFF7ED, #3B2412), light-dark(#FED7AA, #5A3418)); }
+.tone-c { background: linear-gradient(135deg, light-dark(#ECFDF5, #10302A), light-dark(#A7F3D0, #1B4D3E)); }
 
 /* Thanh vuốt xác nhận nhận túi */
 .slide-range { -webkit-appearance: none; appearance: none; background: none; cursor: grab; }

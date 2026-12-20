@@ -3,7 +3,7 @@ import { useBlindBagStore } from '../../hooks/useBlindBagStore.js';
 import { CATEGORY_LABEL } from '../../data/mockData.js';
 import { discountPercent, formatDistance, formatVnd } from '../../utils/timeAndFormat.js';
 import { isLowStock, statusText } from '../../utils/bagStatus.js';
-import BagArt from '../common/BagArt.jsx';
+import BagImage from '../common/BagImage.jsx';
 import RatingInline from '../common/RatingInline.jsx';
 import { selectStoreRating } from '../../store/selectors.js';
 import StatusBadge from '../common/StatusBadge.jsx';
@@ -23,7 +23,7 @@ export default function BagCard({ bag, store, status, distanceKm, onOpen }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <button type="button" onClick={onOpen} aria-label={`Xem chi tiết ${bag.name} của ${store.name}`} className={`relative block aspect-video w-full cat-${bag.category}`}>
-        <BagArt category={bag.category} className={`h-full w-full ${dimmed ? 'opacity-60 grayscale' : ''}`} />
+        <BagImage image={bag.image} category={bag.category} dimmed={dimmed} />
         <StatusBadge status={status} low={low} className="absolute left-3 top-3">
           {available && !low ? `Giảm ${discountPercent(bag)}%` : statusText(bag, status, low)}
         </StatusBadge>

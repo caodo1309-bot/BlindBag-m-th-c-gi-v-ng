@@ -7,10 +7,32 @@ export const CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
   { id: 'bakery', label: 'Bánh ngọt & Tiệm bánh' },
   { id: 'drink', label: 'Cà phê & Đồ uống' },
-  { id: 'meal', label: 'Bữa tối & Đồ ăn nhẹ' },
+  { id: 'meal', label: 'Cơm & Món Việt' },
   { id: 'fresh', label: 'Trái cây & Rau củ' },
+  { id: 'grocery', label: 'Đồ tươi sống siêu thị' },
+  { id: 'mixed', label: 'Tổng hợp' },
 ];
 export const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label]));
+/** Danh mục túi hợp lệ (khớp CHECK bags.category trong supabase/merchant_bags_upgrade.sql). */
+export const BAG_CATEGORY_IDS = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
+
+/**
+ * Tag dị ứng / chế độ ăn chọn nhanh trong form tạo túi (khớp CHECK bags.allergen_tags trong SQL).
+ * `diet: true` là tag chế độ ăn (hiển thị màu xanh), còn lại là cảnh báo dị ứng.
+ */
+export const ALLERGEN_TAGS = [
+  { id: 'dairy', label: 'Chứa sữa' },
+  { id: 'nuts', label: 'Chứa hạt' },
+  { id: 'egg', label: 'Có thể có trứng' },
+  { id: 'gluten', label: 'Chứa gluten' },
+  { id: 'seafood', label: 'Hải sản' },
+  { id: 'soy', label: 'Đậu nành' },
+  { id: 'pork', label: 'Có thịt heo' },
+  { id: 'caffeine', label: 'Có caffeine' },
+  { id: 'spicy', label: 'Cay', diet: true },
+  { id: 'vegan', label: 'Thuần chay', diet: true },
+];
+export const ALLERGEN_LABEL = Object.fromEntries(ALLERGEN_TAGS.map((t) => [t.id, t.label]));
 
 export const STATUS_FILTERS = [
   { id: 'all', label: 'Tất cả' },
@@ -121,6 +143,26 @@ const BAGS = [
   { id: 'b10', storeId: 'chin', category: 'fresh', name: 'Túi trái cây chín', description: 'Khoảng 1,5 kg xoài, chuối, thanh long chín tới, nên ăn trong 1–2 ngày.', allergens: 'Không có chất gây dị ứng phổ biến.', originalPrice: 130000, price: 39000, pickupFrom: '16:30', pickupTo: '18:00', qty: 2, openAt: null, soldToday: 4 },
 ];
 
+/** Đoán nhanh tag dị ứng từ ghi chú chữ của túi cũ (chỉ để nâng cấp dữ liệu mẫu / dữ liệu đã lưu). */
+const TAG_HINTS = [
+  ['dairy', /sữa|bơ|kem|phô mai/i], ['nuts', /hạt|hạnh nhân|óc chó|đậu phộng/i], ['egg', /trứng/i], ['gluten', /gluten/i],
+  ['seafood', /cá|tôm|hải sản/i], ['soy', /đậu nành/i], ['pork', /thịt heo/i], ['caffeine', /caffeine/i],
+];
+export const guessAllergenTags = (text = '') => TAG_HINTS.filter(([, re]) => re.test(text)).map(([id]) => id);
+
+/**
+ * Bổ sung các trường của form "Túi giờ vàng" cho túi chưa có (dữ liệu mẫu, bản lưu cũ):
+ * ảnh (null = minh họa theo danh mục), tag dị ứng, đang mở bán, lặp lại mỗi ngày + số túi mặc định mỗi ngày.
+ */
+export const withBagDefaults = (b) => ({
+  image: null,
+  allergenTags: guessAllergenTags(b.allergens),
+  isActive: true,
+  isRecurring: true,
+  dailyQty: Math.max(1, (b.qty ?? 0) + (b.soldToday ?? 0)),
+  ...b,
+});
+
 // Đơn lưu ảnh chụp khung giờ nhận tại thời điểm đặt (pickupFrom/pickupTo) và chi tiết hoàn tiền (refund).
 const ORDERS = [
   { id: 'BB-1042', bagId: 'b11', storeId: 'may', qty: 1, unitPrice: 39000, originalPrice: 120000, payment: 'momo', status: 'pending', placedAt: 'Hôm nay, 18:20', pickupFrom: '19:30', pickupTo: '21:00' },
@@ -154,11 +196,13 @@ export function createSeedState() {
   const seed = {
     clock: 18 * 60 + 45, // phút hiện tại trong ngày (đồng bộ từ `time` mỗi khi sang phút mới)
     time: simTime(18 * 3600 + 45 * 60), // đồng hồ mô phỏng bắt đầu 18:45:00 và chạy theo thời gian thực
-    ui: { view: 'landing', mode: 'customer', tab: 'explore', district: 'all', query: '', category: 'all', status: 'all', window: 'all', merchantStoreId: 'may' },
+    ui: { view: 'landing', mode: 'customer', tab: 'explore', district: 'all', query: '', category: 'all', status: 'all', window: 'all', merchantStoreId: 'may', merchantTab: 'today' },
     commissionRate: 15,
     orderSeq: 1043,
     noticeSeq: 0,
-    bags: BAGS.map((b) => ({ ...b, notify: false })),
+    bags: BAGS.map((b) => withBagDefaults({ ...b, notify: false })),
+    bagSeq: 100, // mã túi mới do quán tạo: s101, s102…
+    businessDate: null, // ngày kinh doanh (YYYY-MM-DD theo giờ máy); sang ngày mới → túi "Lặp lại mỗi ngày" về số lượng mặc định
     orders: ORDERS.map((o) => ({ ...o })),
     reviews: structuredClone(REVIEWS),
     schedules: Object.fromEntries(

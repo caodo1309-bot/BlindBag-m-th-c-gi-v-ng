@@ -45,9 +45,12 @@ Thanh toán VietQR / MoMo sai số tiền, hoặc cho đơn đã hết hạn gi�
 1. Supabase Dashboard → SQL Editor → chạy toàn bộ `supabase/wallet_schema.sql`.
    - File chạy lại được.
    - Nếu dự án đã có `profiles/stores/bags/orders`, file chỉ thêm cột còn thiếu.
-   - Sau đó chạy `supabase/account_deletion_rpc.sql` rồi `supabase/schema_nationwide.sql` (đúng thứ tự này:
-     `wallet_schema.sql` thu hồi quyền gọi mọi hàm rồi cấp lại danh sách của nó, nên các file sau phải chạy sau).
-2. Database → Extensions → bật **pg_cron**, rồi chạy 2 lệnh `cron.schedule` ở cuối file SQL.
+   - Sau đó chạy `supabase/account_deletion_rpc.sql` → `supabase/schema_nationwide.sql` →
+     `supabase/merchant_bags_upgrade.sql` (đúng thứ tự này: `wallet_schema.sql` thu hồi quyền gọi mọi hàm rồi cấp
+     lại danh sách của nó, nên các file sau phải chạy sau; chạy lại nationwide thì chạy lại cả file cuối).
+2. Database → Extensions → bật **pg_cron**, rồi chạy 2 lệnh `cron.schedule` ở cuối `wallet_schema.sql` và lệnh
+   `cron.schedule('blindbag-reset-recurring-bags', '5 17 * * *', …)` ở cuối `merchant_bags_upgrade.sql`
+   (00:05 giờ Việt Nam, đặt lại số túi cho túi "Lặp lại mỗi ngày").
 3. Edge Function:
 
    ```bash
@@ -87,7 +90,7 @@ createdb wallet_test
 ```
 
 ```bash
-psql -d wallet_test -v ON_ERROR_STOP=1 -f supabase/tests/00_local_supabase_stub.sql -f supabase/wallet_schema.sql -f supabase/account_deletion_rpc.sql -f supabase/schema_nationwide.sql -f supabase/tests/wallet_test.sql -f supabase/tests/account_test.sql -f supabase/tests/nationwide_test.sql
+psql -d wallet_test -v ON_ERROR_STOP=1 -f supabase/tests/00_local_supabase_stub.sql -f supabase/wallet_schema.sql -f supabase/account_deletion_rpc.sql -f supabase/schema_nationwide.sql -f supabase/merchant_bags_upgrade.sql -f supabase/tests/wallet_test.sql -f supabase/tests/account_test.sql -f supabase/tests/nationwide_test.sql -f supabase/tests/merchant_bags_test.sql
 ```
 
 `00_local_supabase_stub.sql` chỉ giả lập role và `auth.uid()` của Supabase để chạy trên PostgreSQL thường. Không chạy file này trên Supabase thật.

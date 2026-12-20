@@ -10,7 +10,7 @@ export default function CategoryStrip({ live }) {
     <section id="danh-muc" className="band scroll-mt-20 border-b border-line bg-surface py-6" aria-labelledby="lp-cat-title">
       <div className="container-app">
         <h2 id="lp-cat-title" className="sr-only">Danh mục túi giờ vàng</h2>
-        <ul className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-1 md:grid md:grid-cols-4 md:overflow-visible">
+        <ul className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-1 md:grid md:grid-cols-3 md:overflow-visible xl:grid-cols-6">
           {cats.map((c) => {
             const n = live.filter((x) => x.bag.category === c.id && x.status === 'available').reduce((s, x) => s + x.bag.qty, 0);
             return (

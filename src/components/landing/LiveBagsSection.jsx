@@ -2,7 +2,7 @@ import { ArrowRight, Clock, MapPin } from 'lucide-react';
 import { CATEGORY_LABEL } from '../../data/mockData.js';
 import { isLowStock, statusText } from '../../utils/bagStatus.js';
 import { discountPercent, formatVnd } from '../../utils/timeAndFormat.js';
-import BagArt from '../common/BagArt.jsx';
+import BagImage from '../common/BagImage.jsx';
 import StatusBadge from '../common/StatusBadge.jsx';
 import { CLEARED_FILTERS } from '../../store/selectors.js';
 import DemoLink from './DemoLink.jsx';
@@ -27,7 +27,7 @@ export default function LiveBagsSection({ live }) {
             return (
               <li key={bag.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
                 <div className={`relative aspect-[16/8] cat-${bag.category}`}>
-                  <BagArt category={bag.category} className={`h-full w-full ${canBuy ? '' : 'opacity-60 grayscale'}`} />
+                  <BagImage image={bag.image} category={bag.category} dimmed={!canBuy} />
                   <StatusBadge status={status} low={low} className="absolute left-3 top-3">
                     {canBuy && !low ? `Giảm ${discountPercent(bag)}%` : statusText(bag, status, low)}
                   </StatusBadge>

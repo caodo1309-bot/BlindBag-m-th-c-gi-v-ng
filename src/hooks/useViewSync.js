@@ -13,7 +13,7 @@ const LANDING_TITLE = typeof document !== 'undefined' ? document.title : 'BlindB
 export function useViewSync() {
   const { state, actions } = useBlindBagStore();
   const { navigate } = actions;
-  const { view, mode, tab } = state.ui;
+  const { view, mode, tab, merchantTab } = state.ui;
 
   const prev = useRef(null);
   const viewRef = useRef(view);
@@ -23,14 +23,14 @@ export function useViewSync() {
 
   // ---- state → URL ----
   useEffect(() => {
-    const ui = { view, mode, tab };
+    const ui = { view, mode, tab, merchantTab };
     const before = prev.current;
     if (!locationMatches(ui)) {
       const bigMove = before && (before.view !== view || before.mode !== mode);
       window.history[bigMove ? 'pushState' : 'replaceState'](null, '', urlFor(ui));
     }
     prev.current = ui;
-  }, [view, mode, tab]);
+  }, [view, mode, tab, merchantTab]);
 
   // ---- URL → state ----
   useEffect(() => {

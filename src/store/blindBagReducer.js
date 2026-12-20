@@ -1,5 +1,6 @@
 import { REFUND_REASON, REVIEW_CRITERIA, REVIEW_TAGS, STORES, createSeedState } from '../data/mockData.js';
 import { noticeKey, pickupExpiredNotice, pickupSoonNotice, statusNotice } from '../utils/notices.js';
+import { formToBagFields } from '../utils/bagForm.js';
 import { formatVnd, fromMinutes, realNowSec, realTime, simTime, toMinutes } from '../utils/timeAndFormat.js';
 import { isScore } from '../utils/rating.js';
 import { bagStatus } from '../utils/bagStatus.js';
@@ -59,6 +60,37 @@ export function blindBagReducer(state, action) {
     // Thông báo cho khách được tạo ở bước theo dõi trạng thái cuối reducer.
   };
 
+  /** Đổi khung giờ nhận của túi; đơn đang chờ nhận đi theo khung mới và khách được báo. */
+  const changeWindow = (b, from, to) => {
+    if (b.pickupFrom === from && b.pickupTo === to) return;
+    b.pickupFrom = from;
+    b.pickupTo = to;
+    s.orders.filter((o) => o.bagId === b.id && o.status === 'pending').forEach((o) => {
+      o.pickupFrom = from;
+      o.pickupTo = to;
+      notify(noticeKey.window(o), {
+        kind: 'window_changed',
+        title: `Quán đổi giờ nhận · ${o.id}`,
+        text: `${STORES[b.storeId].name} đổi khung nhận đơn ${o.id} thành ${from} – ${to}.`,
+        action: 'Kiểm tra lại giờ đến quầy.',
+      }, { orderId: o.id });
+    });
+  };
+
+  /**
+   * Sang ngày kinh doanh mới (reset_recurring_bags trong SQL): túi "Lặp lại mỗi ngày" đang bật về số lượng mặc định,
+   * túi không lặp lại về 0; số đã bán hôm nay về 0; giờ mở bán đặt lại theo cấu hình. Đơn & ví không đổi.
+   */
+  const startNewDay = () => {
+    for (const b of s.bags) {
+      b.soldToday = 0;
+      b.qty = b.isActive !== false && b.isRecurring !== false ? b.dailyQty ?? b.qty : 0;
+      b.openAt = b.saleOpen ?? null;
+      b.notify = false;
+    }
+    s.orders.forEach((o) => { if (o.refund) o.refund.today = false; });
+  };
+
   switch (action.type) {
     case 'SET_UI':
       Object.assign(s.ui, action.patch);
@@ -67,11 +99,49 @@ export function blindBagReducer(state, action) {
       s.time = action.mode === 'real' ? realTime() : simTime(action.sec, action.ms);
       s.clock = Math.floor((action.mode === 'real' ? realNowSec() : s.time.baseSec) / 60);
       break;
-    case 'TICK': // đồng hồ sang phút mới: cập nhật phút + neo lại mốc mô phỏng (để F5 chỉ tính khoảng đóng trang)
-      if (action.minute === s.clock) return state;
+    case 'TICK': { // đồng hồ sang phút mới: cập nhật phút + neo lại mốc mô phỏng (để F5 chỉ tính khoảng đóng trang)
+      const newDate = typeof action.date === 'string' && action.date !== s.businessDate;
+      if (action.minute === s.clock && !newDate) return state;
+      if (newDate) {
+        if (s.businessDate) startNewDay(); // lần đầu chỉ ghi nhận ngày, không đặt lại dữ liệu
+        s.businessDate = action.date;
+      }
       s.clock = action.minute;
       if (s.time.mode === 'sim') s.time = simTime(action.sec, action.ms);
       break;
+    }
+    case 'NEW_DAY': // bảng kiểm thử thời gian: mô phỏng sang ngày hôm sau
+      startNewDay();
+      break;
+    case 'BAG_SAVE': {
+      // Tạo mới / chỉnh sửa / nhân bản túi (merchant_upsert_bag). Đơn đã đặt giữ nguyên giá lúc thanh toán.
+      const fields = formToBagFields(action.form);
+      if (!fields || !STORES[action.storeId]) return state;
+      const { saleOpen, pickupFrom, pickupTo, ...rest } = fields;
+      if (action.bagId) {
+        const b = bag(action.bagId);
+        if (!b || b.storeId !== action.storeId) return state;
+        // Chỉ tính lại giờ mở bán hôm nay khi quán đổi cấu hình (không đóng lại suất đã "Mở bán ngay").
+        if ((b.saleOpen ?? null) !== saleOpen) b.openAt = saleOpen && s.clock < toMinutes(saleOpen) ? saleOpen : null;
+        Object.assign(b, rest, { saleOpen });
+        changeWindow(b, pickupFrom, pickupTo);
+      } else {
+        s.bagSeq = (s.bagSeq ?? 100) + 1;
+        s.bags.unshift({
+          id: `s${s.bagSeq}`, storeId: action.storeId, ...rest, saleOpen, pickupFrom, pickupTo,
+          qty: rest.dailyQty, soldToday: 0, notify: false, isActive: true,
+          openAt: saleOpen && s.clock < toMinutes(saleOpen) ? saleOpen : null,
+        });
+      }
+      break;
+    }
+    case 'BAG_SET_ACTIVE': {
+      // Công tắc Bật/Tắt mở bán: tắt thì khách không thấy & không đặt được; đơn đã đặt vẫn giao bình thường.
+      const b = bag(action.bagId);
+      if (!b || (b.isActive !== false) === !!action.active) return state;
+      b.isActive = !!action.active;
+      break;
+    }
     case 'PICKUP_ALERT': {
       // Phát từ ClockProvider khi đơn đang chờ còn ≤ 15 phút hoặc đã quá giờ nhận.
       const o = order(action.orderId);
@@ -122,7 +192,15 @@ export function blindBagReducer(state, action) {
     case 'STORE_UPDATE_LOCATION': {
       // Chủ quán cập nhật địa chỉ toàn quốc (tỉnh/thành → khu vực → phường/xã → số nhà) + tọa độ ghim.
       const clean = sanitizeStoreEdits({ [action.storeId]: action.location })[action.storeId];
-      if (!clean) return state;
+      if (!clean?.provinceCode) return state;
+      const { phone } = s.storeEdits?.[action.storeId] ?? {};
+      s.storeEdits = { ...(s.storeEdits ?? {}), [action.storeId]: { ...clean, ...(phone ? { phone } : {}) } };
+      break;
+    }
+    case 'STORE_UPDATE_CONTACT': {
+      const merged = { ...(s.storeEdits?.[action.storeId] ?? {}), phone: action.contact?.phone };
+      const clean = sanitizeStoreEdits({ [action.storeId]: merged })[action.storeId];
+      if (!clean?.phone) return state;
       s.storeEdits = { ...(s.storeEdits ?? {}), [action.storeId]: clean };
       break;
     }
@@ -187,23 +265,9 @@ export function blindBagReducer(state, action) {
       action.orderIds.forEach((id) => refund(order(id), { reason: REFUND_REASON.soldOut }));
       break;
     }
-    case 'SET_WINDOW': {
-      const b = bag(action.bagId);
-      b.pickupFrom = action.from;
-      b.pickupTo = action.to;
-      // Đơn đang chờ nhận đi theo khung giờ mới, khách được báo.
-      s.orders.filter((o) => o.bagId === b.id && o.status === 'pending').forEach((o) => {
-        o.pickupFrom = action.from;
-        o.pickupTo = action.to;
-        notify(noticeKey.window(o), {
-          kind: 'window_changed',
-          title: `Quán đổi giờ nhận · ${o.id}`,
-          text: `${STORES[b.storeId].name} đổi khung nhận đơn ${o.id} thành ${action.from} – ${action.to}.`,
-          action: 'Kiểm tra lại giờ đến quầy.',
-        }, { orderId: o.id });
-      });
+    case 'SET_WINDOW':
+      changeWindow(bag(action.bagId), action.from, action.to);
       break;
-    }
     case 'OPEN_NOW':
       bag(action.bagId).openAt = null;
       break;

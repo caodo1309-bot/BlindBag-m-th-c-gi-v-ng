@@ -44,6 +44,9 @@ export default function TimeLab() {
         {[[-15, '−15 phút'], [5, '+5 phút'], [15, '+15 phút'], [60, '+1 giờ']].map(([d, l]) => (
           <button key={l} type="button" className={btn} onClick={() => setSim(now + d * 60)}>{l}</button>
         ))}
+        <button type="button" className={`${btn} border-gold text-gold`} onClick={() => { actions.startNewDay(); toast('Giả lập sang ngày mới: túi “Lặp lại mỗi ngày” đã về số lượng mặc định.'); }}>
+          Sang ngày mới
+        </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">

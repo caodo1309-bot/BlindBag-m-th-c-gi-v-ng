@@ -49,6 +49,28 @@ Ví khách hàng (nạp qua VietQR/PayOS, đặt túi 1 chạm, hoàn 100% tức
   Chạy **sau** `wallet_schema.sql` và `account_deletion_rpc.sql`.
 - Chưa cấu hình Supabase: danh sách chờ và đơn đối tác được lưu trên thiết bị (chế độ demo).
 
+## MyStore — Quản lý sản phẩm & thiết lập giá
+
+MyStore có 4 tab (`src/components/merchant/MerchantApp.jsx`, hash `#app-merchant`, `#app-merchant-products`,
+`#app-merchant-orders`, `#app-merchant-settings`):
+
+- **Hôm nay** (`MerchantTodayTab.jsx`): túi đã bán / tổng suất, đơn chờ nhận, doanh thu ròng ước tính;
+  [-1]/[+1] tồn kho một chạm; "Báo hết hàng hôm nay" hủy đơn chờ và hoàn tiền vào Ví khách.
+- **Sản phẩm & Giá** (`MerchantBagsTab.jsx` + `BagFormModal.jsx`): tạo / sửa / nhân bản / bật-tắt mở bán.
+  Form có 6 danh mục, mô tả, tag dị ứng & chế độ ăn, ảnh (chụp hoặc chọn từ máy, nén WebP ≤ 720 px; hoặc ảnh mẫu
+  minh họa theo danh mục), giá gốc / giá giờ vàng tự định dạng `45.000`, % giảm, gợi ý 40–60%, bảng
+  "khách trả | phí nền tảng | quán thực nhận vào Ví", số túi mỗi ngày, giờ mở bán, khung giờ nhận, "Lặp lại mỗi ngày".
+  Kiểm tra dữ liệu: `src/utils/bagForm.js`.
+- **Đơn hàng tại quầy** (`MerchantOrdersTab.jsx`): lọc Đang chờ nhận / Đã giao / Đã hủy & hoàn tiền, tìm theo mã
+  hoặc 4 số cuối, nhãn "Khách nhờ tài xế lấy hộ".
+- **Ví & Cài đặt** (`MerchantSettingsTab.jsx`): Ví cửa hàng, số điện thoại, địa chỉ chuẩn hóa, lịch bán trong tuần.
+- Sang ngày mới, túi "Lặp lại mỗi ngày" tự về số túi mặc định; túi đang tạm ẩn giữ 0.
+- Ảnh chỉ tải lên Supabase Storage (bucket `bag-images`, thư mục `<store_id>/`) khi đăng nhập với cửa hàng thật;
+  chế độ demo lưu ảnh đã nén trên thiết bị.
+- Backend: `supabase/merchant_bags_upgrade.sql` — cột mới cho `bags`, ràng buộc giá/số lượng, RPC
+  `merchant_upsert_bag`, `merchant_set_bag_active`, `merchant_adjust_bag_quantity`, `reset_recurring_bags`,
+  bucket `bag-images` + RLS. Chạy **sau** `schema_nationwide.sql` (chạy lại nationwide thì chạy lại file này).
+
 ## Deploy & hiệu năng
 
 Thư mục đầu ra: **`dist/`** · lệnh build: **`npm run build`** (vite build → prerender landing → nén sẵn `.br`/`.gz`).
