@@ -6,10 +6,10 @@
 > |---|---|---|
 > | `blindbag.vn`, `www.blindbag.vn` | `deploy/nginx-blindbag.conf`, lệnh certbot bên dưới | tên miền thật (vd. `demo.tenmien.vn`) |
 > | `/etc/letsencrypt/live/blindbag.vn/…` | khối HTTPS mẫu cuối file nginx | thư mục chứng chỉ Certbot tạo cho tên miền của bạn |
-> | `https://blindbag.example/` | `index.html` (canonical, Open Graph, JSON-LD), `scripts/prerender.mjs` (`SITE_URL`), `public/robots.txt`, `public/sitemap.xml` | URL thật, có `/` ở cuối |
+> | `https://thucungani.site/` | `index.html` (canonical, Open Graph, JSON-LD), `scripts/prerender.mjs` (`SITE_URL`), `public/robots.txt`, `public/sitemap.xml` | URL thật, có `/` ở cuối |
 > | `203.0.113.10`, `deploy@…` | ví dụ lệnh SSH | IP / user VPS của bạn |
 
-Bản build (`npm run build`) gồm 3 bước: `vite build` → prerender HTML landing (SEO, hiển thị nhanh) → nén sẵn `.br`/`.gz` cho `/assets`. Kết quả là thư mục **`dist/`** tĩnh hoàn toàn; không cần Node.js trên server.
+Bản build (`npm run build`) gồm 4 bước: sinh mã QR tải app → `vite build` → prerender HTML landing (SEO, hiển thị nhanh) → nén sẵn `.br`/`.gz` cho `/assets`. Kết quả là thư mục **`dist/`** tĩnh hoàn toàn; không cần Node.js trên server.
 
 ---
 
@@ -149,7 +149,7 @@ curl -I http://blindbag.vn/                        # 301 → https://
 ### DevTools → Network
 1. Mở trang, nhấn F12 → **Network**, tick **Disable cache**, rồi tải lại.
 2. Thêm cột **Protocol** (nên là `h2` hoặc `h3`) và **Content-Encoding** (`br` hoặc `gzip`).
-3. Ở trang landing, **không** được thấy `ConsumerApp-*.js` / `MerchantApp-*.js` trong lúc tải ban đầu. Chúng chỉ tải khi rê chuột vào nút Demo, khi trình duyệt rảnh, hoặc khi bấm vào Demo.
+3. Ở trang landing, **không** được thấy `ConsumerApp-*.js` / `MerchantApp-*.js` trong lúc tải ban đầu. Chúng chỉ tải khi rê chuột vào nút "Mở ứng dụng", khi trình duyệt rảnh, hoặc khi bấm mở ứng dụng.
 4. Bỏ tick Disable cache rồi tải lại: file `/assets/*` phải hiện **(memory cache)** / **(disk cache)**; `index.html` trả `304`.
 5. Tab **Console**: không có lỗi CSP màu đỏ.
 

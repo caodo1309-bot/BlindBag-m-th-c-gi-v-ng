@@ -2,5 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /app.html
 
-# Thay blindbag.example bằng tên miền thật khi triển khai
-Sitemap: https://blindbag.example/sitemap.xml
+Sitemap: https://thucungani.site/sitemap.xml

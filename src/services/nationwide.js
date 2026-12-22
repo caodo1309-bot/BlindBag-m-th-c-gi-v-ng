@@ -68,3 +68,22 @@ export function normalizeContact(raw) {
   if (/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(t)) return t.toLowerCase();
   return null;
 }
+
+/**
+ * Mức độ phủ sóng hôm nay của một tỉnh/thành (Trang chủ): số túi đang mở bán và số cửa hàng.
+ * Dùng RPC công khai get_nearby_bags (chỉ trả túi đang mở bán, đã ẩn túi tạm ngừng / chưa tới giờ mở bán).
+ * @returns {Promise<{ ok: true, bags: number, stores: number, more: boolean } | { ok: false, code: string }>}
+ */
+export async function getProvinceCoverage(provinceCode) {
+  if (!hasBackend()) return { ok: false, code: 'NO_BACKEND' };
+  const LIMIT = 100;
+  try {
+    const r = await rpc('get_nearby_bags', { filter_province_code: provinceCode, p_limit: LIMIT });
+    if (!r.ok || !Array.isArray(r.data)) return { ok: false, code: r.code ?? 'BAD_RESPONSE' };
+    const stores = new Set(r.data.map((x) => x.store_id));
+    const bags = r.data.reduce((s, x) => s + Math.max(0, Number(x.quantity) || 0), 0);
+    return { ok: true, bags, stores: stores.size, more: r.data.length >= LIMIT };
+  } catch {
+    return { ok: false, code: 'NETWORK' };
+  }
+}

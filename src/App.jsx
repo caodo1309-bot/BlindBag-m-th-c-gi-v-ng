@@ -1,14 +1,14 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense } from 'react';
 import DemoLoading, { DemoHeaderPlaceholder } from './components/common/DemoLoading.jsx';
-import LandingPage from './components/landing/LandingPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
 import { useBlindBagStore } from './hooks/useBlindBagStore.js';
 import { useViewSync } from './hooks/useViewSync.js';
-import { LazyConsumerApp, LazyFooter, LazyMerchantApp, LazyNavbar, LazyTimeLab, preloadDemoWhenIdle } from './lazyDemo.js';
+import { LazyConsumerApp, LazyFooter, LazyMerchantApp, LazyNavbar, LazyTimeLab } from './lazyDemo.js';
 
 /**
  * Một SPA, hai góc nhìn dùng chung MỘT nguồn state (BlindBagProvider / useBlindBagStore):
- *   viewMode = 'landing' → Trang giới thiệu                       (hash #landing hoặc #<mục>)
- *   viewMode = 'app'     → Demo App tương tác, phân hệ:
+ *   viewMode = 'landing' → Trang chủ (src/pages/LandingPage.jsx)  (hash #landing hoặc #<mục>; không có trên app native)
+ *   viewMode = 'app'     → Ứng dụng, phân hệ:
  *                          mode 'customer' → Khách hàng           (#app, #app-orders, #app-impact)
  *                          mode 'merchant' → Cửa hàng (MyStore)   (#app-merchant)
  * Đổi góc nhìn chỉ là actions.navigate(), không tải lại trang, nên dữ liệu túi, đơn, đánh giá,
@@ -21,9 +21,6 @@ export default function App() {
   const { state } = useBlindBagStore();
   useViewSync();
   const { view: viewMode, mode, timeLabOpen } = state.ui;
-
-  // Đang xem landing: tải trước chunk Demo lúc trình duyệt rảnh để bấm "Mở Demo" là hiện ngay.
-  useEffect(() => (viewMode === 'landing' ? preloadDemoWhenIdle() : undefined), [viewMode]);
 
   if (viewMode !== 'app') {
     return (

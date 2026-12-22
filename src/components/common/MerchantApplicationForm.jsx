@@ -64,7 +64,7 @@ export default function MerchantApplicationForm({ provinceCode = DEFAULT_PROVINC
         <p className="font-bold">Cảm ơn {form.storeName.trim()}! BlindBag đã nhận đăng ký tại {done.province}.</p>
         <p className="text-sm text-muted">
           {done.demo
-            ? 'Đây là bản demo nên thông tin chỉ được lưu trên thiết bị này. Trong lúc chờ, bạn có thể thử giao diện Cửa hàng (MyStore).'
+            ? 'Hệ thống đăng ký chưa kết nối máy chủ nên thông tin mới chỉ được lưu trên thiết bị này. Vui lòng gửi thêm email cho đội đối tác (ở chân trang) để chắc chắn được liên hệ.'
             : 'Đội ngũ đối tác sẽ gọi xác minh trong 1–2 ngày làm việc.'}
         </p>
       </div>

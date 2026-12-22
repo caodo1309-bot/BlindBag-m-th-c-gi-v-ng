@@ -11,7 +11,7 @@ export default {
         line: 'var(--line)',
         ink: 'var(--ink)',
         muted: 'var(--muted)',
-        brand: { DEFAULT: 'var(--brand)', deep: 'var(--brand-deep)', text: 'var(--brand-text)', soft: 'var(--brand-soft)' },
+        brand: { DEFAULT: 'var(--brand)', deep: 'var(--brand-deep)', ink: 'var(--brand-ink)', text: 'var(--brand-text)', soft: 'var(--brand-soft)' },
         accent: { DEFAULT: '#EA580C', dark: '#C2410C', text: 'var(--accent-text)', soft: 'var(--accent-soft)' },
         gold: '#F59E0B',
         danger: { text: 'var(--danger-text)', soft: 'var(--danger-soft)' },

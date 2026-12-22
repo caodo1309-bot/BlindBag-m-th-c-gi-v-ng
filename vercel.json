@@ -7,6 +7,8 @@
   "cleanUrls": false,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/privacy", "destination": "/chinh-sach-bao-mat.html" },
+    { "source": "/terms", "destination": "/dieu-khoan-su-dung.html" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [

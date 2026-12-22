@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender.mjs && node scripts/precompress.mjs",
+    "build": "node scripts/gen-qr.mjs && vite build && node scripts/prerender.mjs && node scripts/precompress.mjs",
     "build:portable": "BASE_PATH=./ npm run build",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
@@ -41,6 +41,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "postcss": "^8.4.49",
+    "qrcode": "^1.5.4",
     "tailwindcss": "^3.4.17",
     "vite": "^5.4.11"
   }

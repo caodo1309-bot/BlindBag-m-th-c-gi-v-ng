@@ -19,7 +19,11 @@ export const MERCHANT_TABS = ['today', 'products', 'orders', 'settings'];
 const MERCHANT_HASH = { today: '#app-merchant', products: '#app-merchant-products', orders: '#app-merchant-orders', settings: '#app-merchant-settings' };
 
 /** id các mục trên landing: hash trùng một trong các id này vẫn là góc nhìn landing. */
-export const LANDING_SECTIONS = ['danh-muc', 'ten-goi', 'cach-hoat-dong', 'tui-dang-ban', 'nguoi-san-tui', 'danh-cho-cua-hang', 'dang-ky-cua-hang', 'cau-hoi'];
+export const LANDING_SECTIONS = [
+  'cach-hoat-dong', 'danh-muc', 'danh-cho-cua-hang', 'dang-ky-cua-hang', 'chi-so-tac-dong', 'an-tam', 'tai-ung-dung', 'cau-hoi',
+  // id của bản trang chủ trước: link cũ vẫn mở trang chủ (không có mục tương ứng thì ở đầu trang)
+  'ten-goi', 'tui-dang-ban', 'nguoi-san-tui',
+];
 
 const HASH_ROUTES = {
   landing: { view: 'landing' },

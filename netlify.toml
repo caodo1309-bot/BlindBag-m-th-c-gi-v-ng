@@ -20,6 +20,16 @@
 
 # SPA fallback: mọi đường dẫn khác (kể cả gõ thẳng /duong-dan-con hoặc F5) trả index.html với mã 200.
 [[redirects]]
+  from = "/privacy"
+  to = "/chinh-sach-bao-mat.html"
+  status = 200
+
+[[redirects]]
+  from = "/terms"
+  to = "/dieu-khoan-su-dung.html"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

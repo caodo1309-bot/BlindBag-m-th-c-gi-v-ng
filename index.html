@@ -4,27 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!--
-  ===== CẤU HÌNH BẢN DEMO (sửa tại đây, không cần build lại) =====
-  demoUrl    : '' (mặc định) = Demo App nằm ngay trong trang này, nút CTA chuyển góc nhìn tức thì, không tải lại.
-               Điền URL khác (ví dụ 'https://demo.blindbag.example/') để các nút CTA dẫn sang bản demo host riêng.
-  modeParam  : khi demoUrl khác rỗng: 'hash' (#app, #app-merchant, #app-orders…) hoặc 'query' (?mode=merchant&tab=orders)
-  demoNewTab : khi demoUrl khác rỗng: true = mở demo ở tab mới
-  signupUrl  : link biểu mẫu đăng ký cửa hàng thật (Google Form…). Để trống = biểu mẫu minh họa trên trang.
+  ===== CẤU HÌNH (sửa tại đây, không cần build lại) =====
+  appUrl     : '' (mặc định) = ứng dụng web nằm ngay trong trang này, nút "Mở ứng dụng" chuyển màn tức thì.
+               Điền URL khác để các nút mở ứng dụng host ở nơi khác.
+  modeParam  : khi appUrl khác rỗng: 'hash' (#app, #app-merchant…) hoặc 'query' (?mode=merchant&tab=orders)
+  appNewTab  : khi appUrl khác rỗng: true = mở ở tab mới
+  landing    : nội dung Trang chủ
+    appStoreUrl / playStoreUrl : link App Store / Google Play (https://…). Để trống = nút "Sắp ra mắt", không dẫn tới link giả.
+    loginUrl                   : trang đăng nhập riêng (nếu có). Để trống = nút "Đăng nhập" mở ứng dụng web.
+    supportEmail / partnerEmail / partnerPhone : liên hệ hiện ở chân trang. Để trống = ẩn dòng đó.
+    metrics    : số liệu tác động THẬT (null = chưa công bố → thẻ hiện cam kết sản phẩm thay cho con số)
+      bagsRescued   : tổng số túi đã được nhận        partnerStores : số cửa hàng & siêu thị đang hoạt động
+      avgSavingPct  : % tiết kiệm trung bình            co2PerBagKg   : hệ số CO₂e ước tính mỗi túi (mặc định 2.5)
+      asOf          : ngày chốt số liệu, vd '20/12/2026'
+  Bản dựng sẵn cho SEO (scripts/prerender.mjs) đọc chính khối này lúc build.
 -->
 <script>
   window.BLINDBAG_CONFIG = {
-    demoUrl: '',
+    appUrl: '',
     modeParam: 'hash',
-    demoNewTab: false,
-    signupUrl: '',
+    appNewTab: false,
+    landing: {
+      appStoreUrl: '',
+      playStoreUrl: '',
+      loginUrl: '',
+      supportEmail: 'hotro@thucungani.site',
+      partnerEmail: 'doitac@thucungani.site',
+      partnerPhone: '',
+      metrics: { bagsRescued: null, partnerStores: null, avgSavingPct: null, co2PerBagKg: 2.5, asOf: '' },
+    },
   };
 </script>
-<!-- Biết sớm sẽ mở Demo (URL #app… hoặc lần trước đang ở Demo) → ẩn landing dựng sẵn để không nháy. Quy tắc giống src/utils/viewRoute.js -->
+<!-- Biết sớm sẽ mở ứng dụng (URL #app… hoặc lần trước đang ở ứng dụng) → ẩn Trang chủ dựng sẵn để không nháy. Quy tắc giống src/utils/viewRoute.js -->
 <script>
   (function () {
     try {
+      // /privacy, /terms: máy chủ không có luật rewrite (chỉ có SPA fallback) → chuyển sang trang pháp lý tĩnh.
+      var lp = location.pathname.match(/\/(privacy|terms)\/?$/);
+      if (lp) { location.replace(location.pathname.slice(0, lp.index + 1) + (lp[1] === 'privacy' ? 'chinh-sach-bao-mat.html' : 'dieu-khoan-su-dung.html')); return; }
       var h = decodeURIComponent(location.hash.slice(1)).toLowerCase();
-      var app = /^(app|app-merchant|app-orders|app-impact|app-wallet|cua-hang|mystore|khach-hang|kham-pha|don-cua-toi|tac-dong)$/.test(h);
+      var app = /^(app|app-merchant(-products|-orders|-settings)?|app-orders|app-impact|app-wallet|cua-hang|mystore|khach-hang|kham-pha|don-cua-toi|tac-dong)$/.test(h);
       if (!h && /[?&]mode=(customer|merchant)/.test(location.search)) app = true;
       if (!h && !app) {
         var saved = JSON.parse(localStorage.getItem('blindbag_goldhour_v1') || 'null');
@@ -41,29 +60,29 @@
   })();
 </script>
 
-<title>BlindBag – Ẩm thực giờ vàng | Giải cứu ẩm thực giờ vàng trên khắp Việt Nam</title>
-<meta name="description" content="BlindBag – Ẩm thực giờ vàng giúp bạn săn túi bất ngờ cuối ngày từ tiệm bánh, quán cà phê, nhà hàng trên khắp Việt Nam với giá giờ vàng. Đặt trước, nhận tại quầy, cùng giải cứu thực phẩm.">
-<meta name="claude:search" content="Landing page tiếng Việt của BlindBag – Ẩm thực giờ vàng, ứng dụng săn túi bất ngờ cuối ngày và giải cứu thực phẩm trên khắp Việt Nam (34 tỉnh, thành phố). Trang giới thiệu cách hoạt động, danh mục, túi đang mở bán, lợi ích cho người săn túi và cho tiệm bánh, quán cà phê, nhà hàng, câu hỏi thường gặp; nút Mở Demo chuyển ngay sang ứng dụng tương tác với phân hệ Khách hàng và Cửa hàng (MyStore) trong cùng trang. Nền xanh ngọc, nút cam, minh họa màn hình điện thoại.">
+<title>BlindBag – Ẩm thực giờ vàng | Túi bất ngờ giảm 40–60% khắp Việt Nam</title>
+<meta name="description" content="Giải cứu món ngon cuối ngày từ tiệm bánh, quán cà phê và siêu thị trên 34 tỉnh, thành phố: túi bất ngờ giảm 40–60%, thanh toán VietQR hoặc Ví BlindBag, nhận tại quầy 0đ ship, hoàn tiền tự động nếu quán hết suất.">
+<meta name="claude:search" content="Landing page tiếng Việt của BlindBag – Ẩm thực giờ vàng, ứng dụng săn túi bất ngờ cuối ngày và giải cứu thực phẩm trên khắp Việt Nam (34 tỉnh, thành phố). Trang chủ có bộ chọn tỉnh/thành xem phủ sóng, số liệu tác động, 3 bước sử dụng, danh mục và túi mẫu, khối dành cho cửa hàng và siêu thị (MyStore) kèm form đăng ký đối tác, cam kết hoàn tiền / nhận tại quầy / dị ứng, nút tải app iOS và Android kèm mã QR, câu hỏi thường gặp; nút Mở ứng dụng chuyển sang ứng dụng web trong cùng trang. Nền xanh ngọc, nút cam, minh họa màn hình điện thoại.">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://blindbag.example/">
-<meta name="theme-color" content="#0B5A54">
+<link rel="canonical" href="https://thucungani.site/">
+<meta name="theme-color" content="#134E4A">
 <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml">
 
 <!-- Open Graph / chia sẻ mạng xã hội (Facebook, Zalo, Messenger) -->
 <meta property="og:type" content="website">
 <meta property="og:locale" content="vi_VN">
 <meta property="og:site_name" content="BlindBag – Ẩm thực giờ vàng">
-<meta property="og:title" content="BlindBag – Ẩm thực giờ vàng: giải cứu ẩm thực giờ vàng trên khắp Việt Nam">
-<meta property="og:description" content="Món ngon còn dư cuối ngày từ tiệm bánh, quán cà phê, nhà hàng gần bạn, giá giờ vàng. Đặt trước, nhận tại quầy, cùng giải cứu thực phẩm.">
-<meta property="og:url" content="https://blindbag.example/">
-<meta property="og:image" content="https://blindbag.example/og-image.png">
+<meta property="og:title" content="BlindBag – Ẩm thực giờ vàng: giải cứu món ngon cuối ngày khắp Việt Nam">
+<meta property="og:description" content="Túi bất ngờ giảm 40–60% từ tiệm bánh, quán cà phê, siêu thị gần bạn. Đặt trước, nhận tại quầy, hoàn tiền tự động nếu quán hết suất.">
+<meta property="og:url" content="https://thucungani.site/">
+<meta property="og:image" content="https://thucungani.site/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BlindBag – Ẩm thực giờ vàng: túi giấy bất ngờ và giá giờ vàng">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="BlindBag – Ẩm thực giờ vàng">
 <meta name="twitter:description" content="Săn túi bất ngờ cuối ngày giá giờ vàng trên khắp Việt Nam, cùng giải cứu thực phẩm.">
-<meta name="twitter:image" content="https://blindbag.example/og-image.png">
+<meta name="twitter:image" content="https://thucungani.site/og-image.png">
 
 <!-- Font Be Vietnam Pro tự host (src/styles/fonts.css): không còn kết nối tới Google Fonts nên không cần preconnect.
      Thẻ preload cho 4 file font dùng ở màn hình đầu được scripts/prerender.mjs chèn lúc build
@@ -78,54 +97,57 @@
   "@graph": [
     {
       "@type": "Organization",
-      "@id": "https://blindbag.example/#organization",
+      "@id": "https://thucungani.site/#organization",
       "name": "BlindBag",
       "alternateName": "BlindBag – Ẩm thực giờ vàng",
-      "url": "https://blindbag.example/",
-      "logo": "https://blindbag.example/favicon.svg",
-      "description": "BlindBag kết nối người dùng với tiệm bánh, quán cà phê và nhà hàng có món ngon còn dư cuối ngày, bán dưới dạng túi bất ngờ giá giờ vàng để giảm lãng phí thực phẩm.",
+      "url": "https://thucungani.site/",
+      "logo": "https://thucungani.site/favicon.svg",
+      "description": "BlindBag kết nối người dùng với tiệm bánh, quán cà phê, nhà hàng và siêu thị có món ngon còn dư cuối ngày, bán dưới dạng túi bất ngờ giá giờ vàng để giảm lãng phí thực phẩm.",
       "areaServed": { "@type": "Country", "name": "Việt Nam" }
     },
     {
       "@type": "WebSite",
-      "@id": "https://blindbag.example/#website",
+      "@id": "https://thucungani.site/#website",
       "name": "BlindBag – Ẩm thực giờ vàng",
       "alternateName": "BlindBag",
-      "url": "https://blindbag.example/",
+      "url": "https://thucungani.site/",
       "inLanguage": "vi-VN",
-      "publisher": { "@id": "https://blindbag.example/#organization" }
+      "publisher": { "@id": "https://thucungani.site/#organization" }
     },
     {
-      "@type": "WebApplication",
-      "@id": "https://blindbag.example/#app",
+      "@type": "SoftwareApplication",
+      "@id": "https://thucungani.site/#app",
       "name": "BlindBag",
       "alternateName": "BlindBag – Ẩm thực giờ vàng",
-      "url": "https://blindbag.example/#app",
+      "url": "https://thucungani.site/",
       "applicationCategory": "LifestyleApplication",
-      "operatingSystem": "Web, Android, iOS (trình duyệt)",
+      "applicationSubCategory": "Food & Drink",
+      "operatingSystem": "Android, iOS, Web",
       "inLanguage": "vi-VN",
       "isAccessibleForFree": true,
-      "description": "Ứng dụng săn túi bất ngờ cuối ngày: xem túi giờ vàng theo khu vực và khung giờ nhận, đặt giữ chỗ thanh toán trước, nhận tại quầy, nhận nhắc sát giờ và hoàn tiền tự động nếu quán báo hết suất.",
+      "countriesSupported": "VN",
+      "description": "Ứng dụng giải cứu thực phẩm: đặt túi bất ngờ giờ vàng từ tiệm bánh, quán cà phê và siêu thị trên 34 tỉnh, thành phố, thanh toán trước bằng VietQR hoặc Ví BlindBag, nhận tại quầy, hoàn tiền tự động nếu cửa hàng hết suất. Cửa hàng quản lý túi, giá và đối soát trong MyStore.",
       "featureList": [
-        "Lọc túi giờ vàng theo khu vực, danh mục và khung giờ nhận",
-        "Đặt giữ chỗ và thanh toán trước",
-        "Xác nhận nhận túi tại quầy",
-        "Nhắc khi còn 15 phút trước khi hết giờ nhận",
-        "Hoàn tiền tự động khi cửa hàng báo hết suất",
-        "MyStore cho cửa hàng quản lý suất túi và lịch bán"
+        "Tìm túi giờ vàng theo GPS hoặc tỉnh, thành phố, danh mục và khung giờ nhận",
+        "Đặt giữ chỗ, thanh toán VietQR, MoMo hoặc Ví BlindBag",
+        "Nhận tại quầy 0đ phí ship, tùy chọn nhờ shipper lấy hộ",
+        "Nhắc trước 15 phút khi sắp hết giờ nhận",
+        "Hoàn tiền tự động vào Ví khi cửa hàng báo hết suất",
+        "Tag dị ứng và chế độ ăn cho từng túi",
+        "MyStore: tạo túi, thiết lập giá, đơn tại quầy, ví đối soát cho cửa hàng"
       ],
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND", "description": "Miễn phí tải và sử dụng cho người săn túi" },
-      "publisher": { "@id": "https://blindbag.example/#organization" }
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND", "description": "Miễn phí tải và sử dụng cho người mua" },
+      "publisher": { "@id": "https://thucungani.site/#organization" }
     }
   ]
 }
 </script>
 </head>
 <body class="bg-bg text-ink">
-<!-- Một SPA: Trang giới thiệu (#landing) và Demo App (#app, #app-merchant…) dùng chung một state React.
-     Bản build chèn sẵn HTML landing vào #root (scripts/prerender.mjs) cho SEO. -->
+<!-- Một SPA: Trang chủ (#landing) và ứng dụng (#app, #app-merchant…) dùng chung một state React.
+     Bản build chèn sẵn HTML Trang chủ vào #root (scripts/prerender.mjs) cho SEO. -->
 <div id="root"></div>
-<noscript><p style="padding:16px">BlindBag – Ẩm thực giờ vàng cần bật JavaScript để chạy bản demo tương tác.</p></noscript>
+<noscript><p style="padding:16px">BlindBag – Ẩm thực giờ vàng cần bật JavaScript để mở ứng dụng.</p></noscript>
 <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

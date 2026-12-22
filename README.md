@@ -23,7 +23,7 @@ Yêu cầu Node.js ≥ 18.18.
 
 | URL hash | Màn hình |
 |---|---|
-| `#landing`, `#cau-hoi`, `#tui-dang-ban`… | Trang giới thiệu |
+| `#landing`, `#cach-hoat-dong`, `#danh-cho-cua-hang`, `#chi-so-tac-dong`, `#cau-hoi`… | Trang chủ |
 | `#app` · `#app-orders` · `#app-wallet` · `#app-impact` | Demo · Khách hàng (Khám phá / Đơn của tôi / Ví / Tác động) |
 | `#app-merchant` | Demo · Cửa hàng (MyStore) |
 
@@ -48,6 +48,23 @@ Ví khách hàng (nạp qua VietQR/PayOS, đặt túi 1 chạm, hoàn 100% tức
   `area_waitlist`, RPC `get_nearby_bags` (Haversine + chỉ mục GiST, không cần PostGIS; ~1 ms trên 20.000 quán).
   Chạy **sau** `wallet_schema.sql` và `account_deletion_rpc.sql`.
 - Chưa cấu hình Supabase: danh sách chờ và đơn đối tác được lưu trên thiết bị (chế độ demo).
+
+## Trang chủ (landing)
+
+`src/pages/LandingPage.jsx` ghép các section trong `src/components/landing/`:
+Header dính đỉnh (4 liên kết neo, Đăng nhập, Đăng ký đối tác, Mở ứng dụng) → Hero (chọn tỉnh/thành xem phủ sóng,
+mockup thẻ túi) → Số liệu tác động → 3 bước → Danh mục & túi mẫu (ghi rõ "ví dụ minh họa") → Dành cho cửa hàng
+(tab Tiệm bánh / Quán cà phê / Siêu thị, form đối tác tải trễ) → Hoàn tiền, nhận tại quầy, dị ứng → Tải app iOS / Android
++ mã QR → Hỏi đáp → Chân trang (`/privacy`, `/terms`, email).
+
+- Câu chữ: `src/components/landing/landingContent.js` (FAQ dùng chung cho JSON-LD FAQPage).
+- Cấu hình **không cần build lại**: `window.BLINDBAG_CONFIG.landing` trong `index.html` — link App Store / Google Play
+  (trống = "Sắp ra mắt"), email hỗ trợ / đối tác, và số liệu tác động thật (`null` = chưa công bố, thẻ hiện cam kết
+  sản phẩm thay vì con số). Kiểm tra kiểu ở `src/config/landing.js`.
+- Phủ sóng theo tỉnh lấy thật từ RPC `get_nearby_bags` khi đã cấu hình Supabase; chưa cấu hình thì chỉ hiện lời mời mở app.
+- App Android/iOS (Capacitor) luôn mở thẳng vào ứng dụng, không có trang chủ.
+- Tên miền: `scripts/site.mjs` (+ canonical/og trong `index.html`, `robots.txt`, `sitemap.xml`). Mã QR sinh lúc build
+  (`scripts/gen-qr.mjs` → `public/qr-tai-ung-dung.svg`).
 
 ## MyStore — Quản lý sản phẩm & thiết lập giá
 
@@ -97,7 +114,7 @@ Các tối ưu hiệu năng đang áp dụng:
 - Font Be Vietnam Pro tự host, có preload, và font dự phòng đã căn số đo để CLS = 0.
 - Bỏ `console.log`/`debugger` khi build production.
 
-Trước khi lên tên miền thật: thay `https://blindbag.example/` trong `index.html` (canonical, Open Graph,
+Trước khi lên tên miền thật: thay `https://thucungani.site/` trong `index.html` (canonical, Open Graph,
 JSON-LD), `public/robots.txt`, `public/sitemap.xml`, `SITE_URL` trong `scripts/prerender.mjs`, và `blindbag.vn` trong file Nginx.
 
 ## Ứng dụng Android / iOS (Capacitor)

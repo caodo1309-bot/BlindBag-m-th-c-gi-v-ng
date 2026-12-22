@@ -25,6 +25,10 @@ ErrorDocument 404 /404.html
   RewriteCond %{REQUEST_URI} ^/assets/
   RewriteRule ^ - [L]
 
+  # Đường dẫn ngắn của trang pháp lý (liên kết ở chân Trang chủ)
+  RewriteRule ^privacy/?$ chinh-sach-bao-mat.html [L]
+  RewriteRule ^terms/?$ dieu-khoan-su-dung.html [L]
+
   # SPA fallback: đường dẫn không phải file / thư mục thật → index.html (mã 200)
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
